@@ -20,7 +20,7 @@
 - **Formato:** Latin-1 (ISO 8859-1), delimitador `,` (coma).
 - **Carga:** Se lee con `XLSX.read()` y se homologa con `mapNewSurveyColumns()` en `dataLoader.js`. Pasa por `DataCleaner.clean()`.
 - **Nota:** Sus cabeceras son diferentes. El mapeo se hace en `dataLoader.js → mapNewSurveyColumns()`.
-- **Universo para comparativos (`js/pages/evolutivo.js`):** Encuesta 2025 = egresados **2019–2024**; Encuesta 2026 = egresados **2021–2025**. El CSV 2025 trae además filas con año de egreso 2018 y 12 filas sueltas con año "2025" que quedan fuera de ese rango y se excluyen de todas las comparativas generales. La sección "Comparativa por Cohorte" de esa página usa además la intersección real de ambos rangos (2021–2024), porque necesita que el mismo año de egreso exista en las dos ediciones.
+- **Universo para comparativos (`js/pages/evolutivo.js`):** Encuesta 2025 = egresados **2018–2024**; Encuesta 2026 = egresados **2019–2025**. El CSV 2025 trae además 12 filas sueltas con año "2025" que quedan fuera de ese rango y se excluyen de todas las comparativas generales. Los espacios en blanco en `Nivel de Emp (Final)` se normalizan a `null` (`NO PEA`) y no se consideran en el denominador de empleabilidad. La sección "Comparativa por Cohorte" de esa página usa además la intersección real de ambos rangos (2019–2024), porque necesita que el mismo año de egreso exista en las dos ediciones.
 
 ---
 
@@ -373,6 +373,6 @@ El `dataLoader.js → mapNewSurveyColumns()` contiene este mapeo:
 | `A. De manera general ¿Qué tan satisfecho...` | `13. En una escala de 0 a 10...` |
 | `Razones Sat (1era mención)...` | `13.1 ¿Cuál es la principal razón...` |
 | `C. ¿Has llevado algún curso de posgrado...` | `2. ¿Has realizado estudios de posgrado...` |
-| `Nivel de Emp (Final)` | `6. ¿La actividad laboral...está relacionada...` |
+| `Nivel de Emp (Final)` | `Nivel de Empleabilidad Final` (y deriva `Condición PEA`; espacios en blanco → `null` / `NO PEA`) |
 
 > **Dato crítico:** El CSV 2025 NO tiene las columnas `Edad`, `Rango de Edad`, `Sexo`, `Departamento`, `Provincia`, `Distrito`, `Zona Geográfica`, `Grado Académico`, ni las preguntas 14 (Iniciativas Alumni). Estas variables solo existen en el CSV 2026.

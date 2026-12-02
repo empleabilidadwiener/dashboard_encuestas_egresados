@@ -15,10 +15,9 @@ export async function loadEvolutivoPage(container, data, dataActuales) {
   };
   const matchAnio = (d, anio) => getAnio(d) === anio;
 
-  // Universo de cada edición para el comparativo: Encuesta 2025 = egresados 2018–2024, Encuesta
-  // 2026 = egresados 2019–2025 (rango indicado explícitamente para este comparativo). El CSV
-  // 2025 trae además 12 filas sueltas con año "2025" que quedan fuera de este rango y se excluyen.
-  const ANIOS_UNIVERSO_2025 = [2018, 2019, 2020, 2021, 2022, 2023, 2024];
+  // Universo de cada edición para el comparativo: Encuesta 2025 = todo el CSV 2025 (2018–2025,
+  // 4,657 registros, alineado a la lámina 9 / pág. 8 del informe PDF); Encuesta 2026 = egresados 2019–2025.
+  const ANIOS_UNIVERSO_2025 = [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025];
   const ANIOS_UNIVERSO_2026 = [2019, 2020, 2021, 2022, 2023, 2024, 2025];
 
   // oldData / newData = universo COMPLETO y válido de cada edición. Se usan para TODAS las
@@ -33,7 +32,7 @@ export async function loadEvolutivoPage(container, data, dataActuales) {
   // que el año exista en las dos.
   const añosComparables = ANIOS_UNIVERSO_2025.filter(a => ANIOS_UNIVERSO_2026.includes(a)).sort((a, b) => a - b);
 
-  const rangoUniversoLabel = 'Encuesta 2025: egresados 2018–2024 · Encuesta 2026: egresados 2019–2025';
+  const rangoUniversoLabel = 'Encuesta 2025: egresados 2018–2025 (según informe) · Encuesta 2026: egresados 2019–2025';
 
   // Si no hay datos de la cohorte 2025 (ej. falla la carga lazy del CSV) o no hay años
   // en común entre ambas cohortes, mostrar advertencia.
@@ -536,7 +535,7 @@ export async function loadEvolutivoPage(container, data, dataActuales) {
 
       <!-- Pie Metodológico -->
       <div class="exec-footer-notes">
-        <p><strong>Universo de cada edición:</strong> Todas las comparativas de esta página (KPIs, facultad, carrera, condición laboral, ascenso, personal a cargo, tiempos, satisfacción, motivos de no trabajo) usan como universo de la Encuesta 2025 a los egresados 2018–2024, y de la Encuesta 2026 a los egresados 2019–2025. Se excluyen del CSV 2025 las filas con año de egreso "2025" (fuera de este rango) y los espacios en blanco en Nivel de Empleabilidad (considerados nulos / NO PEA). Cada edición se compara con su propia muestra completa dentro de ese rango, no con una intersección recortada.</p>
+        <p><strong>Universo de cada edición:</strong> Todas las comparativas de esta página (KPIs, facultad, carrera, condición laboral, ascenso, personal a cargo, tiempos, satisfacción, motivos de no trabajo) usan como universo de la Encuesta 2025 el total del CSV 2025 (2018–2025, alineado a la lámina 9 del informe), y de la Encuesta 2026 a los egresados 2019–2025. Los espacios en blanco en Nivel de Empleabilidad se consideran nulos (NO PEA). Cada edición se compara con su propia muestra completa dentro de ese rango.</p>
         <p><strong>Comparativa por Cohorte (Año de Egreso):</strong> Es la única sección que se restringe a la intersección real de años de egreso presentes en ambos universos oficiales (${rangoAnios}), ya que requiere que el mismo año de egreso haya sido medido en las dos ediciones.</p>
         <p><strong>Población:</strong> Las tasas calculadas representan la proporción de egresados ocupados, satisfechos y con sueldos superiores sobre la muestra correspondiente en cada caso.</p>
         <p><strong>Facultad y Carrera:</strong> La facultad se recalcula con el mismo criterio que el resto del dashboard (por carrera), no con la columna cruda de cada CSV, ya que 2025 agrupa "Negocios e Ingenierías" en un solo valor mientras 2026 las separa. Solo se muestran carreras con egresados encuestados en ambas ediciones.</p>

@@ -308,7 +308,7 @@ const App = {
         case 'evolutivo': {
           let encuestasEvolutivo = await DataLoader.loadEvolutivoData();
           if (this.filters.facultad !== 'Todas') encuestasEvolutivo = encuestasEvolutivo.filter(d => DataLoader.getFacultadForCarrera(d['Programa Académico:']) === this.filters.facultad);
-          if (this.filters.carrera !== 'Todas') encuestasEvolutivo = encuestasEvolutivo.filter(d => d['Programa Académico:'] === this.filters.carrera);
+          if (this.filters.carrera !== 'Todas') encuestasEvolutivo = encuestasEvolutivo.filter(d => (d['Programa Académico:'] || '').trim().toUpperCase() === this.filters.carrera.trim().toUpperCase());
           if (this.filters.anio !== 'Todos') {
             encuestasEvolutivo = encuestasEvolutivo.filter(d => {
               const val = d['Año de egreso:'];

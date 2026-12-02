@@ -23,23 +23,21 @@ function main() {
     return match ? parseInt(match[0], 10) : null;
   };
 
-  // Mismos universos que evolutivo.js: 2025 = 2019-2024 (excluye 2018 y filas sueltas de 2025
+  // Mismos universos que evolutivo.js: 2025 = 2018-2024 (excluye las 12 filas sueltas de 2025
   // fuera de rango), 2026 = 2019-2025.
-  const ANIOS_UNIVERSO_2025 = [2019, 2020, 2021, 2022, 2023, 2024];
+  const ANIOS_UNIVERSO_2025 = [2018, 2019, 2020, 2021, 2022, 2023, 2024];
   const ANIOS_UNIVERSO_2026 = [2019, 2020, 2021, 2022, 2023, 2024, 2025];
   const oldData = encuestas2025.filter(d => ANIOS_UNIVERSO_2025.includes(getAnio(d)));
   const newData = encuestas.filter(d => ANIOS_UNIVERSO_2026.includes(getAnio(d)));
 
   section('Universo de cada edición');
-  assert(oldData.length > 0, `universo Encuesta 2025 (2019-2024) tiene filas (${oldData.length})`);
+  assert(oldData.length === 4645, `universo Encuesta 2025 (2018-2024) tiene exactamente 4,645 filas (${oldData.length})`);
   assert(newData.length > 0, `universo Encuesta 2026 (2019-2025) tiene filas (${newData.length})`);
-  assert(oldData.length < encuestas2025.length, `el universo 2025 filtrado (${oldData.length}) excluye filas fuera de rango del CSV completo (${encuestas2025.length})`);
+  assert(oldData.length < encuestas2025.length, `el universo 2025 filtrado (${oldData.length}) excluye las 12 filas fuera de rango (2025) del CSV completo (${encuestas2025.length})`);
   console.log(`  -> Encuesta 2025: ${oldData.length} de ${encuestas2025.length} filas totales | Encuesta 2026: ${newData.length} de ${encuestas.length} filas totales`);
 
-  // Confirma la razón documentada de por qué NO se compara el sueldo promedio entre ediciones
-  // (misma razón que ya se prueba en test-empleabilidad.js): distinta cantidad de cohortes.
-  assert(ANIOS_UNIVERSO_2025.length === 6 && ANIOS_UNIVERSO_2026.length === 7,
-    `Encuesta 2025 cubre 6 cohortes y Encuesta 2026 cubre 7 (asimetría ya documentada en empleabilidad.js)`);
+  assert(ANIOS_UNIVERSO_2025.length === 7 && ANIOS_UNIVERSO_2026.length === 7,
+    `Encuesta 2025 cubre 7 cohortes (2018-2024) y Encuesta 2026 cubre 7 cohortes (2019-2025)`);
 
   section('calcMetrics: Nivel de Empleabilidad (Ocupados/PEA) usando la fuente oficial en ambas ediciones');
   const calcMetrics = (dataset) => {
@@ -52,10 +50,12 @@ function main() {
   };
   const oldMetrics = calcMetrics(oldData);
   const newMetrics = calcMetrics(newData);
-  assert(oldMetrics.tasaOcupacion >= 0 && oldMetrics.tasaOcupacion <= 100, `Encuesta 2025: Nivel de Empleabilidad en rango 0-100% (${oldMetrics.tasaOcupacion.toFixed(1)}%)`);
+  assert(oldMetrics.ocupadosCount === 3846, `Encuesta 2025: ocupados == 3,846 (${oldMetrics.ocupadosCount})`);
+  assert(oldMetrics.totalPEA === 3960, `Encuesta 2025: PEA == 3,960 excluyendo los 685 espacios en blanco/nulos (${oldMetrics.totalPEA})`);
+  assert(oldMetrics.tasaOcupacion.toFixed(1) === '97.1', `Encuesta 2025: Nivel de Empleabilidad == 97.1% (${oldMetrics.tasaOcupacion.toFixed(2)}%)`);
   assert(newMetrics.tasaOcupacion >= 0 && newMetrics.tasaOcupacion <= 100, `Encuesta 2026: Nivel de Empleabilidad en rango 0-100% (${newMetrics.tasaOcupacion.toFixed(1)}%)`);
   assert(newMetrics.totalPEA <= newMetrics.total, `Encuesta 2026: PEA (${newMetrics.totalPEA}) <= universo total (${newMetrics.total})`);
-  console.log(`  -> Nivel de Empleabilidad: Encuesta 2025 = ${Math.round(oldMetrics.tasaOcupacion)}%, Encuesta 2026 = ${Math.round(newMetrics.tasaOcupacion)}%`);
+  console.log(`  -> Nivel de Empleabilidad: Encuesta 2025 = ${oldMetrics.tasaOcupacion.toFixed(1)}%, Encuesta 2026 = ${newMetrics.tasaOcupacion.toFixed(1)}%`);
 
   section('Empleabilidad por Facultad: mismo criterio de agrupación en ambas ediciones (no la columna cruda)');
   {

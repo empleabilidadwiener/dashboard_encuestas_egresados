@@ -160,14 +160,33 @@ const DataLoader = {
       'A.  De manera general ¿Qué tan satisfecho te encuentras con la formación académica recibida por la Universidad Norbert Wiener? ¿Por qué? (menciona solo una característica, ejemplo: calidad académica, docentes, oportunidades laborales, prácticas/internados, etc.)': '13. En una escala de 0 a 10, ¿qué tan probable es que recomiende la Universidad Norbert Wiener...?',
       'Razones Sat (1era mención) (Categorizado)': '13.1 ¿Cuál es la principal razón de la calificación otorgada? (abierta):',
       'C. ¿Has llevado algún curso de posgrado (como maestría, diplomado, especialización) Ejemplo de respuesta: (Sí- U. San Martin - Maestría en salud) / No (separar en secciones)': '2. ¿Has realizado estudios de posgrado después de egresar?',
-      'Nivel de Emp (Final)': '6. ¿La actividad laboral que desempeña actualmente está relacionada con la carrera que estudió?'
+      'Nivel de Emp (Final)': 'Nivel de Empleabilidad Final'
     };
 
     return data.map(row => {
       const newRow = {};
       for (const [oldKey, value] of Object.entries(row)) {
         const newKey = renameMap[oldKey] || oldKey;
-        newRow[newKey] = value;
+        // Convertir espacios en blanco en nulos para que no se consideren valores válidos
+        if (typeof value === 'string') {
+          const trimmed = value.trim();
+          newRow[newKey] = trimmed === '' ? null : trimmed;
+        } else {
+          newRow[newKey] = value;
+        }
+      }
+      // Normalizar 'Nivel de Empleabilidad Final' y derivar 'Condición PEA':
+      // 'Sí' -> PEA ocupado; 'No' -> PEA desocupado; espacios en blanco/vacíos -> null (NO PEA)
+      const rawEmp = String(newRow['Nivel de Empleabilidad Final'] ?? '').trim().toLowerCase();
+      if (rawEmp === 'sí' || rawEmp === 'si') {
+        newRow['Nivel de Empleabilidad Final'] = 'Sí';
+        newRow['Condición PEA'] = 'PEA';
+      } else if (rawEmp === 'no') {
+        newRow['Nivel de Empleabilidad Final'] = 'No';
+        newRow['Condición PEA'] = 'PEA';
+      } else {
+        newRow['Nivel de Empleabilidad Final'] = null;
+        newRow['Condición PEA'] = 'NO PEA';
       }
       // Limpiar año de egreso
       if (newRow['Año de egreso:']) {

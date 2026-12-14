@@ -59,7 +59,7 @@ export async function loadEvolutivoPage(container, data, dataActuales) {
 
   // Helper para calcular métricas
   const calcMetrics = (dataset) => {
-    // Nivel de Empleabilidad = Ocupados / PEA, usando la MISMA clasificación que el resto del
+    // Nivel de ocupación sobre la PEA = Ocupados / PEA, usando la MISMA clasificación que el resto del
     // dashboard (Calculations.classifyLaborStatus). Para el CSV 2026 esto lee directamente la
     // columna oficial "Nivel de Empleabilidad Final" / "Condición PEA" (metodología OIT/INEI);
     // para el CSV histórico 2025 (que no trae esas columnas) usa el mismo respaldo heurístico
@@ -73,8 +73,8 @@ export async function loadEvolutivoPage(container, data, dataActuales) {
     // Satisfacción laboral (satisfechos / total ocupados que respondieron; excluye espacios en blanco)
     const satCol = Calculations.cols.satisfaccion;
     const ocupadosConSatisfaccion = ocupados.filter(d => {
-      const val = String(d[satCol] ?? '').trim();
-      return val.length > 0;
+      const val = String(d[satCol] ?? '').trim().toLowerCase();
+      return val.length > 0 && val !== 'no especifica';
     });
     const satisfechos = ocupadosConSatisfaccion.filter(d => {
       const val = String(d[satCol] ?? '').trim().toLowerCase();
@@ -262,7 +262,7 @@ export async function loadEvolutivoPage(container, data, dataActuales) {
     return 'Otros'; // incluye "Iniciando negocio propio" y cualquier otro motivo residual
   };
   const razonNoTrabajaDist = (dataset) => {
-    const conRazon = dataset.map(d => bucketRazonNoTrabaja(d[Calculations.cols.razonNoTrabaja])).filter(Boolean);
+    const conRazon = dataset.filter(d => !Calculations.classifyLaborStatus(d).esOcupado).map(d => bucketRazonNoTrabaja(d[Calculations.cols.razonNoTrabaja])).filter(Boolean);
     const total = conRazon.length;
     const counts = {}; RAZON_BUCKETS.forEach(b => counts[b] = 0);
     conRazon.forEach(b => counts[b]++);
@@ -353,15 +353,15 @@ export async function loadEvolutivoPage(container, data, dataActuales) {
       <!-- KPIs Evolutivos (4 Tarjetas proporcionales) -->
       <div class="exec-kpis-container" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 24px;">
         <div class="exec-kpi-box kpi-tint-wiener">
-          <div class="exec-kpi-title" data-editable-id="evolutivo-kpi-empleabilidad-title" data-editable-label="KPI: Título Nivel de Empleabilidad">Nivel de Empleabilidad General</div>
-          <div class="exec-kpi-number" data-editable-id="evolutivo-kpi-empleabilidad-number" data-editable-label="KPI: Nivel de Empleabilidad General">${(newMetrics.tasaOcupacion || 0).toFixed(1)}%</div>
-          <div class="exec-kpi-desc" data-editable-id="evolutivo-kpi-empleabilidad-desc" data-editable-label="KPI: Descripción Nivel de Empleabilidad"><span style="font-weight: 700; color: #ffffff;">${formatSign(newMetrics.tasaOcupacion - oldMetrics.tasaOcupacion)}${((Math.round((newMetrics.tasaOcupacion || 0) * 10) - Math.round((oldMetrics.tasaOcupacion || 0) * 10)) / 10).toFixed(1)}%</span> vs 2025 (${(oldMetrics.tasaOcupacion || 0).toFixed(1)}%)</div>
+          <div class="exec-kpi-title" data-editable-id="evolutivo-kpi-empleabilidad-title" data-editable-label="KPI: Título Nivel de ocupación sobre la PEA">Nivel de ocupación sobre la PEA General</div>
+          <div class="exec-kpi-number" data-editable-id="evolutivo-kpi-empleabilidad-number" data-editable-label="KPI: Nivel de ocupación sobre la PEA General">${(newMetrics.tasaOcupacion || 0).toFixed(1)}%</div>
+          <div class="exec-kpi-desc" data-editable-id="evolutivo-kpi-empleabilidad-desc" data-editable-label="KPI: Descripción Nivel de ocupación sobre la PEA"><span style="font-weight: 700; color: #ffffff;">${formatSign(newMetrics.tasaOcupacion - oldMetrics.tasaOcupacion)}${((Math.round((newMetrics.tasaOcupacion || 0) * 10) - Math.round((oldMetrics.tasaOcupacion || 0) * 10)) / 10).toFixed(1)} pp</span> vs 2025 (${(oldMetrics.tasaOcupacion || 0).toFixed(1)}%)</div>
         </div>
 
         <div class="exec-kpi-box kpi-tint-green">
           <div class="exec-kpi-title">Satisfacción Laboral</div>
           <div class="exec-kpi-number">${Math.round(newMetrics.tasaSatisfaccion)}%</div>
-          <div class="exec-kpi-desc"><span style="font-weight: 700; color: #0a1b44;">${formatSign(newMetrics.tasaSatisfaccion - oldMetrics.tasaSatisfaccion)}${getDif(newMetrics.tasaSatisfaccion, oldMetrics.tasaSatisfaccion)}%</span> vs 2025 (${Math.round(oldMetrics.tasaSatisfaccion)}%)</div>
+          <div class="exec-kpi-desc"><span style="font-weight: 700; color: #0a1b44;">${formatSign(newMetrics.tasaSatisfaccion - oldMetrics.tasaSatisfaccion)}${getDif(newMetrics.tasaSatisfaccion, oldMetrics.tasaSatisfaccion)} pp</span> vs 2025 (${Math.round(oldMetrics.tasaSatisfaccion)}%)</div>
         </div>
 
 
@@ -370,7 +370,7 @@ export async function loadEvolutivoPage(container, data, dataActuales) {
       <!-- NIVEL DE EMPLEABILIDAD POR FACULTAD Y CARRERA -->
       <div class="exec-section-header" style="margin-top: 4px; margin-bottom: 4px;">
         <i class="fas fa-university" style="color: #07C8CC; margin-right: 8px;"></i>
-        <span>Nivel de Empleabilidad por Facultad</span>
+        <span>Nivel de ocupación sobre la PEA por Facultad</span>
       </div>
       <p class="exec-section-desc">Porcentaje de egresados ocupados sobre la PEA, agrupados por facultad. Cada edición sobre su universo completo (${rangoUniversoLabel})</p>
 
@@ -416,7 +416,7 @@ export async function loadEvolutivoPage(container, data, dataActuales) {
       <p class="exec-section-desc">Egresados de cada año, medidos en la encuesta 2025 y de nuevo en la encuesta 2026</p>
 
       <div class="exec-panel" style="margin-bottom: 24px; margin-top: 12px;">
-        <div class="exec-panel-title"><i class="fas fa-chart-bar" style="color: #07C8CC; margin-right: 8px;"></i> Evolución del Nivel de Empleabilidad</div>
+        <div class="exec-panel-title"><i class="fas fa-chart-bar" style="color: #07C8CC; margin-right: 8px;"></i> Evolución del Nivel de ocupación sobre la PEA</div>
         <p class="exec-section-desc" style="margin: 0 20px 10px 20px;">Porcentaje de egresados que trabajan por cohorte (${rangoAnios})</p>
         <div class="exec-chart-canvas-wrap" style="height: 300px;">
           <canvas id="chart-evolucion-ocupacion"></canvas>
@@ -456,7 +456,7 @@ export async function loadEvolutivoPage(container, data, dataActuales) {
                     <td class="text-center font-bold text-primary" style="padding: 12px 24px; color: #07C8CC; font-size: 1.05em;">${Math.round(row.mNew.tasaOcupacion)}%</td>
                     <td class="text-center" style="padding: 12px 24px;">
                       <span style="display: inline-block; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 13px; background: ${varBg}; color: ${varColor};">
-                        ${formatSign(difOcup)}${Math.round(difOcup)}%
+                        ${formatSign(difOcup)}${Math.round(difOcup)} pp
                       </span>
                     </td>
                   </tr>
@@ -535,7 +535,7 @@ export async function loadEvolutivoPage(container, data, dataActuales) {
 
       <!-- Pie Metodológico -->
       <div class="exec-footer-notes">
-        <p><strong>Universo de cada edición:</strong> Todas las comparativas de esta página (KPIs, facultad, carrera, condición laboral, ascenso, personal a cargo, tiempos, satisfacción, motivos de no trabajo) usan como universo de la Encuesta 2025 el total del CSV 2025 (2018–2025, alineado a la lámina 9 del informe), y de la Encuesta 2026 a los egresados 2019–2025. Los espacios en blanco en Nivel de Empleabilidad se consideran nulos (NO PEA). Cada edición se compara con su propia muestra completa dentro de ese rango.</p>
+        <p><strong>Universo de cada edición:</strong> Todas las comparativas de esta página (KPIs, facultad, carrera, condición laboral, ascenso, personal a cargo, tiempos, satisfacción, motivos de no trabajo) usan como universo de la Encuesta 2025 el total del CSV 2025 (2018–2025, alineado a la lámina 9 del informe), y de la Encuesta 2026 a los egresados 2019–2025. Los espacios en blanco en Nivel de ocupación sobre la PEA se consideran nulos (NO PEA). Cada edición se compara con su propia muestra completa dentro de ese rango.</p>
         <p><strong>Comparativa por Cohorte (Año de Egreso):</strong> Es la única sección que se restringe a la intersección real de años de egreso presentes en ambos universos oficiales (${rangoAnios}), ya que requiere que el mismo año de egreso haya sido medido en las dos ediciones.</p>
         <p><strong>Población:</strong> Las tasas calculadas representan la proporción de egresados ocupados, satisfechos y con sueldos superiores sobre la muestra correspondiente en cada caso.</p>
         <p><strong>Facultad y Carrera:</strong> La facultad se recalcula con el mismo criterio que el resto del dashboard (por carrera), no con la columna cruda de cada CSV, ya que 2025 agrupa "Negocios e Ingenierías" en un solo valor mientras 2026 las separa. Solo se muestran carreras con egresados encuestados en ambas ediciones.</p>
@@ -593,6 +593,25 @@ export async function loadEvolutivoPage(container, data, dataActuales) {
         }
       }
     });
+
+    const n = (rows) => rows.reduce((t, r) => t + r.count, 0);
+    const par = (id, a, sinA, b, sinB) => Charts.nota(id, `2025: n = ${a.toLocaleString('en-US')} · ${sinA.toLocaleString('en-US')} sin respuesta | 2026: n = ${b.toLocaleString('en-US')} · ${sinB.toLocaleString('en-US')} sin respuesta`);
+    const pea = (id, a, b) => Charts.nota(id, `2025: n = ${a.toLocaleString('en-US')} | 2026: n = ${b.toLocaleString('en-US')} (PEA)`);
+    const sumaPea = (rows, k) => rows.reduce((t, r) => t + r[k].totalPEA, 0);
+    pea('chart-evolucion-ocupacion', sumaPea(cohortRows, 'mOld'), sumaPea(cohortRows, 'mNew'));
+    pea('chart-empleabilidad-facultad', sumaPea(facultadRows, 'mOld'), sumaPea(facultadRows, 'mNew'));
+    pea('chart-empleabilidad-carrera', sumaPea(carreraRows, 'mOld'), sumaPea(carreraRows, 'mNew'));
+    const ocOld = oldMetrics.ocupadosCount, ocNew = newMetrics.ocupadosCount;
+    const dep = (d) => d.filter(x => bucketCondicion(x[Calculations.cols.condicion]) === 'Dependiente').length;
+    const noPea = (d) => d.filter(x => !Calculations.classifyLaborStatus(x).esOcupado).length;
+    [['chart-condicion-laboral', condicionOld, ocOld, condicionNew, ocNew],
+     ['chart-personal-cargo', personalOld, ocOld, personalNew, ocNew],
+     ['chart-tiempo-cargo', tiempoCargoOld, dep(oldData), tiempoCargoNew, dep(newData)],
+     ['chart-tiempo-primer-empleo', tiempoPrimerEmpleoOld, ocOld, tiempoPrimerEmpleoNew, ocNew],
+     ['chart-satisfaccion-dist', satisfaccionDistOld, ocOld, satisfaccionDistNew, ocNew],
+     ['chart-motivos-no-trabaja', razonOld, noPea(oldData), razonNew, noPea(newData)]
+    ].forEach(([id, a, baseA, b, baseB]) => par(id, n(a), Math.max(0, baseA - n(a)), n(b), Math.max(0, baseB - n(b))));
+    par('chart-ascenso', ascensoOld.total, dep(oldData) - ascensoOld.total, ascensoNew.total, dep(newData) - ascensoNew.total);
 
     // --- Empleabilidad por Facultad ---
     Charts.createHorizontalBarChart('chart-empleabilidad-facultad',

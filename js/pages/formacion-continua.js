@@ -6,30 +6,22 @@ export async function loadFormacionContinuaPage(container, data) {
   if (!container) return;
 
   const field = (id) => PivotEngine.fields.find(f => f.id === id);
-  const countDistinct = (fieldId, { exclude = ['No precisa', 'No aplica', 'No especifica', 'No aplica / No precisa'], base = data } = {}) => {
-    const f = field(fieldId);
-    const counts = {};
-    base.forEach(d => {
-      const val = f.getValue(d);
-      if (exclude.includes(val)) return;
-      counts[val] = (counts[val] || 0) + 1;
-    });
-    return Object.entries(counts).sort((a, b) => b[1] - a[1]);
-  };
+  const countDistinct = (fieldId) => PivotEngine.distribucion(fieldId, data);
 
   const total = data.length;
 
   // --- KPIs ---
-  const colegiatura = countDistinct('colegiatura', { exclude: ['No precisa'] });
+  const colegiatura = countDistinct('colegiatura');
   const colegiadosHabilitados = (colegiatura.find(([l]) => l === 'Colegiado y Habilitado') || [null, 0])[1];
   // "No aplica" son egresados cuya profesión no requiere colegiatura: se excluyen del
   // denominador para no subestimar la tasa entre quienes sí les corresponde colegiarse.
-  const colegiaturaAplica = colegiatura.filter(([l]) => l !== 'No aplica').reduce((s, [, c]) => s + c, 0);
+  const colegiaturaAplica = colegiatura.reduce((s, [, c]) => s + c, 0);
   const pctColegiadosHabilitados = colegiaturaAplica > 0 ? Math.round((colegiadosHabilitados / colegiaturaAplica) * 100) : 0;
 
-  const posgradoDist = countDistinct('posgrado', { exclude: ['No precisa'] });
+  const posgradoDist = countDistinct('posgrado');
   const conPosgrado = (posgradoDist.find(([l]) => l === 'Sí') || [null, 0])[1];
-  const pctConPosgrado = total > 0 ? Math.round((conPosgrado / total) * 100) : 0;
+  const informePosgrado = PivotEngine.posgradoInforme(data);
+  const pctConPosgrado = informePosgrado.pct['Sí'];
 
   const rawUniversidadPosgrado = data
     .map(d => String(d[Calculations.cols.universidadPosgrado] || '').trim())
@@ -37,9 +29,10 @@ export async function loadFormacionContinuaPage(container, data) {
   const continuanEnUNW = rawUniversidadPosgrado.filter(v => v.toLowerCase().includes('norbert wiener')).length;
   const pctContinuanUNW = rawUniversidadPosgrado.length > 0 ? Math.round((continuanEnUNW / rawUniversidadPosgrado.length) * 100) : 0;
 
-  const interesPosgradoDist = countDistinct('interesPosgrado', { exclude: ['No precisa'] });
+  const interesPosgradoDist = countDistinct('interesPosgrado');
   const interesados = (interesPosgradoDist.find(([l]) => l === 'Sí') || [null, 0])[1];
-  const pctInteresados = total > 0 ? Math.round((interesados / total) * 100) : 0;
+  const validosInteres = PivotEngine.conteo('interesPosgrado', data).n;
+  const pctInteresados = validosInteres > 0 ? Math.round((interesados / validosInteres) * 100) : 0;
 
   // --- Gráficos ---
   const gradoAcademicoDist = countDistinct('gradoAcademico');
@@ -92,7 +85,7 @@ export async function loadFormacionContinuaPage(container, data) {
         <div class="exec-kpi-box kpi-tint-white">
           <div class="exec-kpi-title">Con Estudios de Posgrado</div>
           <div class="exec-kpi-number">${pctConPosgrado}%</div>
-          <div class="exec-kpi-desc">${conPosgrado.toLocaleString()} de ${total.toLocaleString()} egresados</div>
+          <div class="exec-kpi-desc">${conPosgrado.toLocaleString()} de ${informePosgrado.total.toLocaleString()} egresados</div>
         </div>
         <div class="exec-kpi-box kpi-tint-green">
           <div class="exec-kpi-title">Continúan Posgrado en la UNW</div>
@@ -102,7 +95,7 @@ export async function loadFormacionContinuaPage(container, data) {
         <div class="exec-kpi-box kpi-tint-white">
           <div class="exec-kpi-title">Interés en Posgrado UNW</div>
           <div class="exec-kpi-number">${pctInteresados}%</div>
-          <div class="exec-kpi-desc">${interesados.toLocaleString()} interesados a corto plazo</div>
+          <div class="exec-kpi-desc">${interesados.toLocaleString()} de ${validosInteres.toLocaleString()} a corto plazo</div>
         </div>
       </div>
 
@@ -229,6 +222,13 @@ export async function loadFormacionContinuaPage(container, data) {
       formatter: (v) => Charts.formatPercent(v, total)
     });
 
+    [['chart-grado-academico', 'gradoAcademico'], ['chart-colegiatura', 'colegiatura'], 
+     ['chart-tipo-posgrado', 'tipoPosgrado'], ['chart-tipo-institucion', 'tipoInstitucionPosgrado'], ['chart-universidad-tipo', 'universidadPosgradoTipo'],
+     ['chart-universidad-pais', 'universidadPosgradoPais'], ['chart-interes-posgrado', 'interesPosgrado'], ['chart-posgrado-deseado', 'posgradoDeseadoCategoria']]
+      .forEach(([id, campo]) => Charts.notaDe(id, campo, data));
+    const conUniversidad = Object.values(univCounts).reduce((a, b) => a + b, 0);
+    Charts.nota('chart-top-universidades', conUniversidad, conPosgrado - conUniversidad);
+
     const totalGrado = sumDist(gradoAcademicoDist);
     Charts.createDoughnutChart('chart-grado-academico',
       gradoAcademicoDist.map(([l]) => l), gradoAcademicoDist.map(([, c]) => c),
@@ -244,8 +244,10 @@ export async function loadFormacionContinuaPage(container, data) {
     const totalPosgrado = sumDist(posgradoDist);
     Charts.createDoughnutChart('chart-posgrado-si-no',
       posgradoDist.map(([l]) => l), posgradoDist.map(([, c]) => c),
-      { colors: ['#07C8CC', '#D1D5DB', '#DCB17C'], legendPosition: 'bottom', plugins: { datalabels: donutPct(totalPosgrado) } }
+      { colors: ['#07C8CC', '#D1D5DB', '#DCB17C'], legendPosition: 'bottom', plugins: { datalabels: { ...donutPct(totalPosgrado),
+        formatter: (v, dataset, i) => `${informePosgrado.pct[posgradoDist[i]?.[0]] ?? ''}%` } } }
     );
+    Charts.nota('chart-posgrado-si-no', informePosgrado.total, informePosgrado.sin, 'no especifica');
 
     const totalTipoPosgrado = sumDist(tipoPosgradoDist);
     Charts.createHorizontalBarChart('chart-tipo-posgrado',

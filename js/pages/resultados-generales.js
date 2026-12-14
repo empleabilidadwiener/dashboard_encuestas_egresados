@@ -635,8 +635,11 @@ function sortUndefinedLast(labels, values) {
 
 function renderGeneralChart(canvasId, question, data) {
   if (question.multiple) {
+    const base = data.filter(PivotEngine.bases[question.id] || (() => true));
+    const contestaron = base.filter(row => question.fields.some(f => isMultiSelectChecked(row[Calculations?.cols?.[f.id] || f.id]))).length;
+    Charts.nota(canvasId, contestaron, base.length - contestaron);
     const counts = question.fields.map(f => {
-      const vals = data.map(row => {
+      const vals = base.map(row => {
         const v = row[Calculations?.cols?.[f.id] || f.id];
         return String(v || '').trim().toLowerCase();
       });
@@ -707,17 +710,10 @@ function renderGeneralChart(canvasId, question, data) {
       );
     }
   } else {
-    let rawValues = getFieldValue(data, question.fieldId);
-    let noDeclaraCount = 0;
-    if (question.id === 'salario') {
-      const isNoDeclara = (v) => {
-        const s = String(v || '').trim().toLowerCase();
-        return !s || s.includes('no declara') || s.includes('prefiero') || s.includes('no precisa') || s.includes('no aplica');
-      };
-      const declared = rawValues.filter(v => !isNoDeclara(v));
-      noDeclaraCount = rawValues.length - declared.length;
-      rawValues = declared;
-    }
+    const conteo = PivotEngine.conteo(question.fieldId, data);
+    const field = PivotEngine.getFieldById(question.fieldId);
+    const rawValues = conteo.rows.map(row => field.getValue(row));
+    Charts.nota(canvasId, conteo.n, conteo.sin);
 
     const counted = countValues(rawValues);
     let sorted = sortUndefinedLast(counted.map(c => c.label), counted.map(c => c.count));
@@ -725,17 +721,6 @@ function renderGeneralChart(canvasId, question, data) {
     sorted = applyOrdinalOrder(question.id, sorted);
 
     const total = sorted.values.reduce((s, v) => s + v, 0);
-
-    const noteEl = document.getElementById(`rg-note-${question.id}-general`);
-    if (noteEl) {
-      if (question.id === 'salario' && noDeclaraCount > 0) {
-        noteEl.innerHTML = `* <strong>${total.toLocaleString()}</strong> egresados reportaron su ingreso mensual; <strong>${noDeclaraCount.toLocaleString()}</strong> prefirieron no declararlo.`;
-        noteEl.style.display = 'block';
-      } else {
-        noteEl.innerHTML = '';
-        noteEl.style.display = 'none';
-      }
-    }
 
     // Asignación de colores: 1) si la pregunta tiene una categoría positiva definida
     // (POSITIVE_ORDERS), el celeste Wiener va siempre ahí, sea o no la mayoría; 2) si no, pero es
@@ -747,6 +732,8 @@ function renderGeneralChart(canvasId, question, data) {
         : getDefaultCategoricalColors(sorted.labels.length));
 
     const displayLabels = sorted.labels.map(l => window.toTitleCase ? window.toTitleCase(l) : l);
+    const informe = question.id === 'posgrado' ? PivotEngine.posgradoInforme(data) : null;
+    if (informe) Charts.nota(canvasId, informe.total, informe.sin, 'no especifica');
 
     if (question.chartType === 'doughnut') {
       Charts.createDoughnutChart(canvasId, displayLabels, sorted.values, {
@@ -759,7 +746,7 @@ function renderGeneralChart(canvasId, question, data) {
             display: true,
             color: '#0a1b44',
             font: { family: "'Inter', sans-serif", size: 11, weight: '700' },
-            formatter: (v) => pctLabel(v, total)
+            formatter: (v, dataset, i) => informe ? `${informe.pct[sorted.labels[i]]}%` : pctLabel(v, total)
           }
         }
       });
@@ -828,6 +815,9 @@ function renderCrossTabChart(canvasId, question, data, crossFieldId) {
   if (!crossField) return;
 
   if (question.multiple) {
+    data = data.filter(PivotEngine.bases[question.id] || (() => true));
+    const contestaron = data.filter(row => question.fields.some(f => isMultiSelectChecked(row[Calculations?.cols?.[f.id] || f.id]))).length;
+    Charts.nota(canvasId, contestaron, data.length - contestaron);
     const crossValues = data.map(row => crossField.getValue(row)).filter(v => v && v !== 'No precisa');
     let uniqueCross = [...new Set(crossValues)].sort();
     if (crossFieldId === 'carrera') {
@@ -850,7 +840,7 @@ function renderCrossTabChart(canvasId, question, data, crossFieldId) {
       return { label: f.label, data: dataArr, rawCounts };
     });
 
-    const displayCross = uniqueCross.map(c => window.toTitleCase ? window.toTitleCase(c) : c);
+    const displayCross = uniqueCross.map(c => `${window.toTitleCase ? window.toTitleCase(c) : c} (n=${data.filter(row => crossField.getValue(row) === c).length})`);
 
     Charts.createGroupedBarChart(canvasId, displayCross, datasets, {
       colors: UNW_COLORS.slice(0, datasets.length),
@@ -879,24 +869,10 @@ function renderCrossTabChart(canvasId, question, data, crossFieldId) {
       }
     });
   } else {
-    const rowFieldDef = PivotEngine.getFieldById(question.fieldId);
-    let filteredData = rowFieldDef
-      ? data.filter(row => {
-          const v = rowFieldDef.getValue(row);
-          return v && v !== 'No precisa' && v !== 'Sin datos' && v !== 'Trabaja actualmente / No aplica' && v !== 'No aplica / No precisa';
-        })
-      : data;
-
-    let noDeclaraCrossCount = 0;
-    if (question.id === 'salario') {
-      const isNoDeclara = (v) => {
-        const s = String(v || '').trim().toLowerCase();
-        return !s || s.includes('no declara') || s.includes('prefiero') || s.includes('no precisa');
-      };
-      const declared = filteredData.filter(row => !isNoDeclara(rowFieldDef.getValue(row)));
-      noDeclaraCrossCount = filteredData.length - declared.length;
-      filteredData = declared;
-    }
+    const conteo = PivotEngine.conteo(question.fieldId, data);
+    const filteredData = conteo.rows;
+    Charts.nota(canvasId, conteo.n, conteo.sin);
+    const nDe = valor => filteredData.filter(row => crossField.getValue(row) === valor).length;
 
     const crossData = PivotEngine.computeCrossTab(filteredData, {
       rowField: question.fieldId,
@@ -939,7 +915,7 @@ function renderCrossTabChart(canvasId, question, data, crossFieldId) {
       });
 
       // 3. Formato Title Case para nombres de carrera
-      const displayCarreras = validCarreras.map(c => window.toTitleCase ? window.toTitleCase(c) : c);
+      const displayCarreras = validCarreras.map(c => `${window.toTitleCase ? window.toTitleCase(c) : c} (n=${nDe(c)})`);
 
       // 4. Datasets apilados al 100% con orden mayor izquierda, menor derecha
       const datasets = sortedCategories.map((resp, i) => {
@@ -1001,7 +977,7 @@ function renderCrossTabChart(canvasId, question, data, crossFieldId) {
         };
       });
 
-      Charts.createStackedBarChart(canvasId, crossData.colCategories, datasets, {
+      Charts.createStackedBarChart(canvasId, crossData.colCategories.map(a => `${a} (n=${nDe(a)})`), datasets, {
         colors: customColors,
         maxRotation: 0,
         yAxisFormat: v => `${v}%`,
@@ -1031,17 +1007,6 @@ function renderCrossTabChart(canvasId, question, data, crossFieldId) {
         }
       });
     }
-
-    const noteTabEl = document.getElementById(`rg-note-${question.id}-${crossFieldId === 'carrera' ? 'carrera' : 'anio'}`);
-    if (noteTabEl) {
-      if (question.id === 'salario' && noDeclaraCrossCount > 0) {
-        noteTabEl.innerHTML = `* <strong>${filteredData.length.toLocaleString()}</strong> egresados reportaron su ingreso mensual; <strong>${noDeclaraCrossCount.toLocaleString()}</strong> no lo declararon.`;
-        noteTabEl.style.display = 'block';
-      } else {
-        noteTabEl.innerHTML = '';
-        noteTabEl.style.display = 'none';
-      }
-    }
   }
 }
 
@@ -1051,7 +1016,7 @@ export async function loadResultadosGeneralesPage(container, data) {
 
   const colCarrera = Calculations?.cols?.carrera || 'carrera';
   const totalCarreras = new Set(currentData.map(d => d[colCarrera]).filter(Boolean)).size;
-  // Fuente única de verdad para "Nivel de Empleabilidad": ocupados / PEA, vía
+  // Fuente única de verdad para "Nivel de ocupación sobre la PEA": ocupados / PEA, vía
   // Calculations.classifyLaborStatus (misma metodología OIT/INEI usada en Resumen, Situación
   // Laboral, Metodología y Análisis Evolutivo). La distribución "¿Trabaja
   // actualmente?" de abajo usa el mismo criterio (campo 'trabaja' de PivotEngine), así que
@@ -1087,9 +1052,9 @@ export async function loadResultadosGeneralesPage(container, data) {
         </div>
 
         <div class="exec-kpi-box kpi-tint-green">
-          <div class="exec-kpi-title" data-editable-id="rg-kpi-empleabilidad-title" data-editable-label="KPI: Título Nivel de Empleabilidad">Nivel de Empleabilidad</div>
-          <div class="exec-kpi-number" data-editable-id="rg-kpi-empleabilidad-number" data-editable-label="KPI: Nivel de Empleabilidad">${tasaOcup}</div>
-          <div class="exec-kpi-desc" data-editable-id="rg-kpi-empleabilidad-desc" data-editable-label="KPI: Descripción Nivel de Empleabilidad">Tasa activa en el mercado</div>
+          <div class="exec-kpi-title" data-editable-id="rg-kpi-empleabilidad-title" data-editable-label="KPI: Título Nivel de ocupación sobre la PEA">Nivel de ocupación sobre la PEA</div>
+          <div class="exec-kpi-number" data-editable-id="rg-kpi-empleabilidad-number" data-editable-label="KPI: Nivel de ocupación sobre la PEA">${tasaOcup}</div>
+          <div class="exec-kpi-desc" data-editable-id="rg-kpi-empleabilidad-desc" data-editable-label="KPI: Descripción Nivel de ocupación sobre la PEA">Tasa activa en el mercado</div>
         </div>
 
         <div class="exec-kpi-box kpi-tint-white">

@@ -71,10 +71,7 @@ const KPICatalog = {
       tintClass: 'kpi-tint-teal',
       calcular: (data) => {
         const total = data ? data.length : 0;
-        const trabajadores = (data || []).filter(d => {
-          const t = (d[Calculations?.cols?.trabaja] || '').trim().toLowerCase();
-          return t === 'sí' || t === 'si';
-        });
+        const trabajadores = Calculations.getRespuestasTrabajadores(data || []);
         const pct = total > 0 ? (trabajadores.length / total) * 100 : 0;
         return {
           valor: `${Math.round(pct)}%`,
@@ -86,7 +83,7 @@ const KPICatalog = {
 
     ocupacionPEA: {
       id: 'ocupacionPEA',
-      titulo: 'Nivel de Empleabilidad',
+      titulo: 'Nivel de ocupación sobre la PEA',
       icono: 'fas fa-chart-line',
       color: '#10b981',
       tintClass: 'kpi-tint-wiener',
@@ -97,7 +94,7 @@ const KPICatalog = {
         const pct = totalPEA > 0 ? (totalOcupados / totalPEA) * 100 : 0;
         return {
           valor: `${pct.toFixed(1)}%`,
-          descripcion: `De los egresados en el mercado activo (${totalOcupados.toLocaleString()} de ${totalPEA.toLocaleString()})`,
+          descripcion: `Ocupados sobre la PEA (${totalOcupados.toLocaleString()} de ${totalPEA.toLocaleString()}); ${(data?.length ? (totalOcupados / data.length) * 100 : 0).toFixed(1)}% del total encuestado`,
           valorNumerico: pct
         };
       }
@@ -111,10 +108,7 @@ const KPICatalog = {
       tintClass: 'kpi-tint-mint',
       calcular: (data) => {
         const total = data ? data.length : 0;
-        const trabajadores = (data || []).filter(d => {
-          const t = (d[Calculations?.cols?.trabaja] || '').trim().toLowerCase();
-          return t === 'sí' || t === 'si';
-        });
+        const trabajadores = Calculations.getRespuestasTrabajadores(data || []);
         const pct = total > 0 ? (trabajadores.length / total) * 100 : 0;
         return {
           valor: `${Math.round(pct)}%`,
@@ -136,7 +130,7 @@ const KPICatalog = {
         const buscan = tot.totalBuscan || 0;
         const pct = totalPEA > 0 ? (buscan / totalPEA) * 100 : 0;
         return {
-          valor: `${Math.round(pct)}%`,
+          valor: `${pct.toFixed(1)}%`,
           descripcion: `Buscan activamente empleo (${buscan.toLocaleString()} de ${totalPEA.toLocaleString()} activos)`,
           valorNumerico: pct
         };
@@ -186,11 +180,8 @@ const KPICatalog = {
       tintClass: 'kpi-tint-wiener',
       calcular: (data) => {
         const total = data ? data.length : 0;
-        const trabajadores = (data || []).filter(d => {
-          const t = (d[Calculations?.cols?.trabaja] || '').trim().toLowerCase();
-          return t === 'sí' || t === 'si';
-        });
-        const pertValidos = trabajadores.filter(d => d[Calculations?.cols?.pertinencia]);
+        const trabajadores = Calculations.getRespuestasTrabajadores(data || []);
+        const pertValidos = PivotEngine.conteo('pertinencia', data).rows;
         const pertAlta = pertValidos.filter(d => {
           const p = (d[Calculations?.cols?.pertinencia] || '').toLowerCase();
           return p.includes('totalmente') || p.includes('parcialmente');
@@ -212,11 +203,8 @@ const KPICatalog = {
       tintClass: 'kpi-tint-mint',
       calcular: (data) => {
         const total = data ? data.length : 0;
-        const trabajadores = (data || []).filter(d => {
-          const t = (d[Calculations?.cols?.trabaja] || '').trim().toLowerCase();
-          return t === 'sí' || t === 'si';
-        });
-        const pertValidos = trabajadores.filter(d => d[Calculations?.cols?.pertinencia]);
+        const trabajadores = Calculations.getRespuestasTrabajadores(data || []);
+        const pertValidos = PivotEngine.conteo('pertinencia', data).rows;
         const pertTotal = pertValidos.filter(d => {
           const p = (d[Calculations?.cols?.pertinencia] || '').toLowerCase();
           return p.includes('totalmente');
@@ -238,11 +226,8 @@ const KPICatalog = {
       tintClass: 'kpi-tint-wiener',
       calcular: (data) => {
         const total = data ? data.length : 0;
-        const trabajadores = (data || []).filter(d => {
-          const t = (d[Calculations?.cols?.trabaja] || '').trim().toLowerCase();
-          return t === 'sí' || t === 'si';
-        });
-        const satValidos = trabajadores.filter(d => d[Calculations?.cols?.satisfaccion]);
+        const trabajadores = Calculations.getRespuestasTrabajadores(data || []);
+        const satValidos = PivotEngine.conteo('satisfaccion', data).rows;
         const satAlta = satValidos.filter(d => {
           const s = (d[Calculations?.cols?.satisfaccion] || '').toLowerCase();
           return s.includes('satisfecho') && !s.includes('insatisfecho');
@@ -264,10 +249,7 @@ const KPICatalog = {
       tintClass: 'kpi-tint-warm',
       calcular: (data) => {
         const total = data ? data.length : 0;
-        const trabajadores = (data || []).filter(d => {
-          const t = (d[Calculations?.cols?.trabaja] || '').trim().toLowerCase();
-          return t === 'sí' || t === 'si';
-        });
+        const trabajadores = Calculations.getRespuestasTrabajadores(data || []);
         const conSalario = trabajadores.filter(d => {
           const s = (d[Calculations?.cols?.salario] || '').toLowerCase();
           return s && !s.includes('prefiero no decirlo') && !s.includes('no declara');
@@ -294,18 +276,16 @@ const KPICatalog = {
       tintClass: 'kpi-tint-warm',
       calcular: (data) => {
         const total = data ? data.length : 0;
-        const trabajadores = (data || []).filter(d => {
-          const t = (d[Calculations?.cols?.trabaja] || '').trim().toLowerCase();
-          return t === 'sí' || t === 'si';
-        });
-        const conCargo = trabajadores.filter(d => {
+        const trabajadores = Calculations.getRespuestasTrabajadores(data || []);
+        const validos = PivotEngine.conteo('personalCargo', data).rows;
+        const conCargo = validos.filter(d => {
           const c = (d[Calculations?.cols?.personalCargo] || '').toLowerCase();
-          return c.includes('sí') || c.includes('si');
+          return c.startsWith('sí') || c.startsWith('si');
         }).length;
-        const pct = trabajadores.length > 0 ? (conCargo / trabajadores.length) * 100 : 0;
+        const pct = validos.length > 0 ? (conCargo / validos.length) * 100 : 0;
         return {
           valor: `${Math.round(pct)}%`,
-          descripcion: `Con personal a su cargo (${conCargo.toLocaleString()} de ${trabajadores.length.toLocaleString()})`,
+          descripcion: `Con personal a su cargo (${conCargo.toLocaleString()} de ${validos.length.toLocaleString()})`,
           valorNumerico: pct
         };
       }
@@ -319,11 +299,7 @@ const KPICatalog = {
       tintClass: 'kpi-tint-pert',
       calcular: (data) => {
         const total = data ? data.length : 0;
-        const dependientes = (data || []).filter(d => {
-          const c = (d[Calculations?.cols?.condicion] || '').toLowerCase();
-          // OJO: 'independiente' contiene 'dependiente' como subcadena; se excluye explícitamente.
-          return c.includes('dependiente') && !c.includes('independiente');
-        });
+        const dependientes = PivotEngine.conteo('ascenso', data).rows;
         const conAscenso = dependientes.filter(d => {
           const a = (d[Calculations?.cols?.ascenso] || '').toLowerCase();
           return a.includes('sí') || a.includes('si');
@@ -350,10 +326,11 @@ const KPICatalog = {
           const p = (d[Calculations?.cols?.posgrado] || '').trim().toLowerCase();
           return p === 'sí' || p === 'si';
         }).length;
-        const pct = total > 0 ? (conPosgrado / total) * 100 : 0;
+        const validos = total;
+        const pct = PivotEngine.posgradoInforme(data).pct['Sí'];
         return {
           valor: `${Math.round(pct)}%`,
-          descripcion: `Con estudios de posgrado (${conPosgrado.toLocaleString()} de ${total.toLocaleString()})`,
+          descripcion: `Con estudios de posgrado (${conPosgrado.toLocaleString()} de ${validos.toLocaleString()})`,
           valorNumerico: pct
         };
       }
@@ -371,10 +348,11 @@ const KPICatalog = {
           const i = (d[Calculations?.cols?.interesPosgrado] || '').trim().toLowerCase();
           return i.includes('sí') || i.includes('si');
         }).length;
-        const pct = total > 0 ? (interesados / total) * 100 : 0;
+        const validos = PivotEngine.conteo('interesPosgrado', data).n;
+        const pct = validos > 0 ? (interesados / validos) * 100 : 0;
         return {
           valor: `${Math.round(pct)}%`,
-          descripcion: `Interesados en posgrado UNW (${interesados.toLocaleString()} de ${total.toLocaleString()})`,
+          descripcion: `Interesados en posgrado UNW (${interesados.toLocaleString()} de ${validos.toLocaleString()})`,
           valorNumerico: pct
         };
       }
@@ -403,7 +381,7 @@ const KPICatalog = {
         } catch (e) { console.warn(e); }
         const sign = npsScore >= 0 ? '+' : '';
         return {
-          valor: `${sign}${Math.round(npsScore)}`,
+          valor: `${sign}${npsScore.toFixed(1)}`,
           descripcion: `Nivel de recomendación institucional (${npsValidosCount.toLocaleString()} respuestas válidas)`,
           valorNumerico: npsScore
         };
@@ -462,10 +440,7 @@ const KPICatalog = {
       color: '#0ea5e9',
       tintClass: 'kpi-tint-cyan',
       calcular: (data) => {
-        const trabajadores = (data || []).filter(d => {
-          const t = (d[Calculations?.cols?.trabaja] || '').trim().toLowerCase();
-          return t === 'sí' || t === 'si';
-        });
+        const trabajadores = Calculations.getRespuestasTrabajadores(data || []);
         const remoto = trabajadores.filter(d => {
           const m = (d[Calculations?.cols?.modalidad] || '').toLowerCase();
           return m.includes('remoto');
@@ -486,10 +461,7 @@ const KPICatalog = {
       color: '#8b5cf6',
       tintClass: 'kpi-tint-pert',
       calcular: (data) => {
-        const trabajadores = (data || []).filter(d => {
-          const t = (d[Calculations?.cols?.trabaja] || '').trim().toLowerCase();
-          return t === 'sí' || t === 'si';
-        });
+        const trabajadores = Calculations.getRespuestasTrabajadores(data || []);
         const hibrido = trabajadores.filter(d => {
           const m = (d[Calculations?.cols?.modalidad] || '').toLowerCase();
           return m.includes('híbrido') || m.includes('hibrido');

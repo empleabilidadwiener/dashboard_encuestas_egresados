@@ -15,6 +15,30 @@ const Charts = {
     });
   },
 
+  // "n = X · Y sin respuesta" debajo de cada gráfico.
+  nota(canvasId, n, sin = 0, etiqueta = 'sin respuesta') {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || !canvas.parentElement) return;
+    const wrap = canvas.parentElement;
+    // En donas con leyenda lateral el contenedor es una fila flex: la nota va debajo de la fila.
+    const fila = getComputedStyle(wrap.parentElement);
+    const ancla = fila.display.includes('flex') && fila.flexDirection === 'row' ? wrap.parentElement : wrap;
+    let el = ancla.parentElement.querySelector(`[data-n-de="${canvasId}"]`);
+    if (!el) {
+      el = document.createElement('p');
+      el.className = 'chart-n';
+      el.dataset.nDe = canvasId;
+      ancla.after(el);
+    }
+    el.textContent = typeof n === 'string' ? n : `n = ${n.toLocaleString('en-US')} · ${sin.toLocaleString('en-US')} ${etiqueta}`;
+  },
+
+  // n y sin respuesta de una pregunta del instrumento.
+  notaDe(canvasId, fieldId, data) {
+    const c = PivotEngine.conteo(fieldId, data);
+    this.nota(canvasId, c.n, c.sin);
+  },
+
   // Show "no data" message inside a canvas container
   showEmpty(canvasId, message) {
     const canvas = document.getElementById(canvasId);

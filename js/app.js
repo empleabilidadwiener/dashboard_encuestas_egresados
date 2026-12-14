@@ -1,19 +1,19 @@
 // js/app.js — Router principal (delgado, ~120 líneas)
 // Las páginas están en js/pages/*.js
 
-import { loadRepresentatividadPage } from './pages/representatividad.js?v=20261106_npsorder_v3';
-import { loadOcupacionPage } from './pages/ocupacion.js?v=20261106_npsorder_v3';
-import { loadPerfilNoTrabajaPage } from './pages/perfil-no-trabaja.js?v=20261106_npsorder_v3';
-import { loadEmpleabilidadPage } from './pages/empleabilidad.js?v=20261106_npsorder_v3';
-import { loadMetodologiaPage } from './pages/metodologia.js?v=20261106_npsorder_v3';
-import { loadMargenErrorPage } from './pages/margen-error.js?v=20261106_npsorder_v3';
-import { loadPreguntasAbiertasPage } from './pages/preguntas-abiertas.js?v=20261106_npsorder_v3';
-import { loadEvolutivoPage } from './pages/evolutivo.js?v=20261106_npsorder_v3';
-import { loadVisorDatosPage } from './pages/visor-datos.js?v=20261106_npsorder_v3';
-import { loadEmprendimientosPage } from './pages/emprendimientos.js?v=20261106_npsorder_v3';
-import { loadResumenPage } from './pages/resumen.js?v=20261106_npsorder_v3';
-import { loadResultadosGeneralesPage } from './pages/resultados-generales.js?v=20261106_npsorder_v3';
-import { loadFormacionContinuaPage } from './pages/formacion-continua.js?v=20261106_npsorder_v3';
+import { loadRepresentatividadPage } from './pages/representatividad.js?v=20261214_informe';
+import { loadOcupacionPage } from './pages/ocupacion.js?v=20261214_informe';
+import { loadPerfilNoTrabajaPage } from './pages/perfil-no-trabaja.js?v=20261214_informe';
+import { loadEmpleabilidadPage } from './pages/empleabilidad.js?v=20261214_informe';
+import { loadMetodologiaPage } from './pages/metodologia.js?v=20261214_informe';
+import { loadMargenErrorPage } from './pages/margen-error.js?v=20261214_informe';
+import { loadPreguntasAbiertasPage } from './pages/preguntas-abiertas.js?v=20261214_informe';
+import { loadEvolutivoPage } from './pages/evolutivo.js?v=20261214_informe';
+import { loadVisorDatosPage } from './pages/visor-datos.js?v=20261214_informe';
+import { loadEmprendimientosPage } from './pages/emprendimientos.js?v=20261214_informe';
+import { loadResumenPage } from './pages/resumen.js?v=20261214_informe';
+import { loadResultadosGeneralesPage } from './pages/resultados-generales.js?v=20261214_informe';
+import { loadFormacionContinuaPage } from './pages/formacion-continua.js?v=20261214_informe';
 const App = {
   currentPage: 'resumen',
   filters: { facultad: 'Todas', carrera: 'Todas', anio: 'Todos' },

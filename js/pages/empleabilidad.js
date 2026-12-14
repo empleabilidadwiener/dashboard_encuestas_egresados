@@ -91,8 +91,8 @@ function indexarWienerExternoPorCarreraUNW(filas) {
 
 export async function loadEmpleabilidadPage(container, data) {
   const pertinencia = Calculations.getDistribucionPertinencia(data);
-  const satisfaccion = Calculations.getDistribucionSatisfaccion(data);
-  const salario = Calculations.getDistribucionSalario(data);
+  const satisfaccion = Calculations.getDistribucionSatisfaccion(PivotEngine.conteo('satisfaccion', data).rows);
+  const salario = Calculations.getDistribucionSalario(PivotEngine.conteo('salario', data).rows);
   const trabajadores = Calculations.getRespuestasTrabajadores(data);
   const ranking = Calculations.getRankingCarreras(data);
 
@@ -101,13 +101,13 @@ export async function loadEmpleabilidadPage(container, data) {
   const mtpePorCarrera = indexarPorCarreraUNW(datoExterno.nacional);
   const wienerExternoPorCarrera = indexarWienerExternoPorCarreraUNW(datoExterno.wiener);
 
-  // --- Nivel de Empleabilidad x Pertinencia Laboral, por Carrera ---
-  // OJO: "Nivel de Empleabilidad" (KPI oficial del resto del dashboard) es Ocupados/PEA
+  // --- Nivel de ocupación sobre la PEA x Pertinencia Laboral, por Carrera ---
+  // OJO: "Nivel de ocupación sobre la PEA" (KPI oficial del resto del dashboard) es Ocupados/PEA
   // (metodología OIT/INEI, Calculations.getTrazabilidadPEAPorCarrera → tasaPEA), NO la "tasa de
   // ocupación bruta" (trabaja Sí / total encuestados) que usa getRankingCarreras().ocupacion —
   // son indicadores distintos que no coinciden entre sí. Cruzar aquí la pertinencia (solo definida entre OCUPADOS, Pregunta 6
   // de la rama "Sí Trabaja") contra el % de "trabaja Sí" a secas mezclaría ambas metodologías, así
-  // que se recalcula el Nivel de Empleabilidad oficial por carrera y se une por nombre de carrera
+  // que se recalcula el Nivel de ocupación sobre la PEA oficial por carrera y se une por nombre de carrera
   // con la pertinencia ya calculada en `ranking` (misma fuente que "Trabajos Pertinentes por
   // Carrera", más abajo).
   const trazabilidadCarreras = Calculations.getTrazabilidadPEAPorCarrera(data);
@@ -129,22 +129,21 @@ export async function loadEmpleabilidadPage(container, data) {
     .filter(c => c.pea > 0 && c.totalPertinencia > 0)
     .sort((a, b) => b.tasaEmpleabilidad - a.tasaEmpleabilidad);
 
-  const primerEmpleoRelacionado = {};
-  const tiempoPrimerEmpleo = {};
-
-  data.forEach(d => {
-    const relacion = d[Calculations.cols.primerEmpleo];
-    if (relacion) primerEmpleoRelacionado[relacion] = (primerEmpleoRelacionado[relacion] || 0) + 1;
-
-    const tiempo = d[Calculations.cols.tiempoPrimerEmpleo];
-    if (tiempo) tiempoPrimerEmpleo[tiempo] = (tiempoPrimerEmpleo[tiempo] || 0) + 1;
-  });
+  const primerEmpleoRelacionado = Object.fromEntries(PivotEngine.distribucion('primerEmpleo', data));
+  const tiempoPrimerEmpleo = Object.fromEntries(PivotEngine.distribucion('tiempoPrimerEmpleo', data));
+  const porCarreraPrimerEmpleo = PivotEngine.conteo('primerEmpleo', data).rows.reduce((m, d) => {
+    const nombre = PivotEngine.getFieldById('carrera').getValue(d);
+    m[nombre] = m[nombre] || { si: 0, n: 0 };
+    m[nombre].n++;
+    if (PivotEngine.getFieldById('primerEmpleo').getValue(d) === 'Sí') m[nombre].si++;
+    return m;
+  }, {});
 
   // Calcular tasa global de alta pertinencia directa
   let totalTrabResp = 0;
   let totalAltaResp = 0;
   let totalRelResp = 0;
-  trabajadores.forEach(d => {
+  PivotEngine.conteo('pertinencia', data).rows.forEach(d => {
     const val = d[Calculations.cols.pertinencia];
     if (val) {
       totalTrabResp++;
@@ -199,9 +198,9 @@ export async function loadEmpleabilidadPage(container, data) {
       <!-- KPIs -->
       <div class="exec-kpis-container">
         <div class="exec-kpi-box kpi-tint-wiener">
-          <div class="exec-kpi-title" data-editable-id="emp-kpi-empleabilidad-title" data-editable-label="KPI: Título Nivel de Empleabilidad">Nivel de Empleabilidad</div>
-          <div class="exec-kpi-number" data-editable-id="emp-kpi-empleabilidad-number" data-editable-label="KPI: Nivel de Empleabilidad">${tasaEmpleabilidadDecimal}</div>
-          <div class="exec-kpi-desc" data-editable-id="emp-kpi-empleabilidad-desc" data-editable-label="KPI: Descripción Nivel de Empleabilidad">De los egresados en el mercado activo</div>
+          <div class="exec-kpi-title" data-editable-id="emp-kpi-empleabilidad-title" data-editable-label="KPI: Título Nivel de ocupación sobre la PEA">Nivel de ocupación sobre la PEA</div>
+          <div class="exec-kpi-number" data-editable-id="emp-kpi-empleabilidad-number" data-editable-label="KPI: Nivel de ocupación sobre la PEA">${tasaEmpleabilidadDecimal}</div>
+          <div class="exec-kpi-desc" data-editable-id="emp-kpi-empleabilidad-desc" data-editable-label="KPI: Descripción Nivel de ocupación sobre la PEA">De los egresados en el mercado activo</div>
         </div>
         <div class="exec-kpi-box kpi-tint-green">
           <div class="exec-kpi-title">Trabajos Totalmente Pertinentes</div>
@@ -235,12 +234,12 @@ export async function loadEmpleabilidadPage(container, data) {
         <i class="fas fa-users" style="color: #07C8CC; margin-right: 8px;"></i>
         <span>Empleabilidad por Sexo, Edad y Geografía</span>
       </div>
-      <p class="exec-section-desc" data-editable-id="resumen-empleabilidad-geo-desc" data-editable-label="Empleabilidad Geo: Descripción">Nivel de empleabilidad por sexo y edad, y dónde se concentra el empleo generado, por distrito.</p>
+      <p class="exec-section-desc" data-editable-id="resumen-empleabilidad-geo-desc" data-editable-label="Empleabilidad Geo: Descripción">Nivel de ocupación sobre la PEA por sexo y edad, y dónde se concentra el empleo generado, por distrito.</p>
       <div class="exec-charts-bottom" style="margin-bottom: 24px; margin-top: 12px;">
 
         <!-- Empleabilidad por Sexo -->
         <div class="exec-panel" data-visual-id="resumen-empleabilidad-sexo" style="min-height: 280px;">
-          <div class="exec-panel-title" data-editable-id="resumen-panel-sexo-title" data-editable-label="Empleabilidad Sexo: Título">Nivel de Empleabilidad por Sexo</div>
+          <div class="exec-panel-title" data-editable-id="resumen-panel-sexo-title" data-editable-label="Empleabilidad Sexo: Título">Nivel de ocupación sobre la PEA por Sexo</div>
           <div class="exec-sexo-flex">
             <div class="exec-sexo-donut">
               <canvas id="chart-exec-emp-sexo"></canvas>
@@ -251,7 +250,7 @@ export async function loadEmpleabilidadPage(container, data) {
 
         <!-- Empleabilidad por Rango de Edad -->
         <div class="exec-panel" data-visual-id="resumen-empleabilidad-edad" style="min-height: 280px;">
-          <div class="exec-panel-title" data-editable-id="resumen-panel-edad-title" data-editable-label="Empleabilidad Edad: Título">Nivel de Empleabilidad por Rango de Edad</div>
+          <div class="exec-panel-title" data-editable-id="resumen-panel-edad-title" data-editable-label="Empleabilidad Edad: Título">Nivel de ocupación sobre la PEA por Rango de Edad</div>
           <div class="exec-chart-canvas-wrap" style="height: calc(100% - 52px); margin-top: 10px;">
             <canvas id="chart-exec-emp-edad"></canvas>
           </div>
@@ -340,9 +339,9 @@ export async function loadEmpleabilidadPage(container, data) {
       <!-- SECCIÓN: NIVEL DE EMPLEABILIDAD x PERTINENCIA LABORAL, POR CARRERA -->
       <div class="exec-section-header" style="margin-top: 24px; margin-bottom: 4px;">
         <i class="fas fa-balance-scale" style="color: #07C8CC; margin-right: 8px;"></i>
-        <span>Nivel de Empleabilidad vs. Pertinencia Laboral, por Carrera</span>
+        <span>Nivel de ocupación sobre la PEA vs. Pertinencia Laboral, por Carrera</span>
       </div>
-      <p class="exec-section-desc">¿Las carreras con mayor empleabilidad (Ocupados/PEA) también colocan a sus egresados en empleos afines a su formación? Nivel de Empleabilidad: % de la PEA que está ocupada (misma metodología OIT/INEI del resto del dashboard). Pertinencia Laboral: % de ocupados con un empleo total o parcialmente relacionado a su carrera</p>
+      <p class="exec-section-desc">¿Las carreras con mayor empleabilidad (Ocupados/PEA) también colocan a sus egresados en empleos afines a su formación? Nivel de ocupación sobre la PEA: % de la PEA que está ocupada (misma metodología OIT/INEI del resto del dashboard). Pertinencia Laboral: % de ocupados con un empleo total o parcialmente relacionado a su carrera</p>
 
       <div class="exec-panel" style="margin-bottom: 24px; margin-top: 12px;">
         <div class="exec-chart-canvas-wrap" style="height: 620px;">
@@ -385,6 +384,13 @@ export async function loadEmpleabilidadPage(container, data) {
           <div class="exec-chart-canvas-wrap is-donut-square" style="height: 300px;">
             <canvas id="chart-primer-empleo-relacion"></canvas>
           </div>
+        </div>
+      </div>
+
+      <div class="exec-panel" style="margin-bottom: 24px;">
+        <div class="exec-panel-title">Primer empleo relacionado con la carrera, por programa académico</div>
+        <div class="exec-chart-canvas-wrap" style="height: 620px;">
+          <canvas id="chart-primer-empleo-carrera"></canvas>
         </div>
       </div>
 
@@ -449,10 +455,12 @@ export async function loadEmpleabilidadPage(container, data) {
       <div class="exec-footer-notes">
         <p><strong>Pertinencia del Empleo:</strong> Correspondencia directa del trabajo desempeñado con la formación profesional (Pregunta 7), distinguiendo afinidad total y parcial.</p>
         <p><strong>Semáforos de Afinidad:</strong> 🟢 <strong>Alta</strong> (≥75%), 🟡 <strong>Media</strong> (60% - 74.9%) y 🔵 <strong>Baja</strong> (<60% de afinidad total).</p>
-        <p><strong>Nivel de Empleabilidad vs. Pertinencia Laboral:</strong> El Nivel de Empleabilidad usa la misma metodología OIT/INEI (Ocupados/PEA) que el resto del dashboard — distinta de la "tasa de ocupación bruta" (Sí trabaja / total encuestados). La Pertinencia Laboral solo se calcula sobre egresados ocupados que respondieron la Pregunta 6 (rama "Sí Trabaja"), por eso el % de Pertinencia siempre corresponde a un subconjunto más chico que la PEA usada para el Nivel de Empleabilidad. No se muestran carreras sin respuestas válidas de pertinencia.</p>
+        <p><strong>Nivel de ocupación sobre la PEA vs. Pertinencia Laboral:</strong> El Nivel de ocupación sobre la PEA usa la misma metodología OIT/INEI (Ocupados/PEA) que el resto del dashboard — distinta de la "tasa de ocupación bruta" (Sí trabaja / total encuestados). La Pertinencia Laboral solo se calcula sobre egresados ocupados que respondieron la Pregunta 6 (rama "Sí Trabaja"), por eso el % de Pertinencia siempre corresponde a un subconjunto más chico que la PEA usada para el Nivel de ocupación sobre la PEA. No se muestran carreras sin respuestas válidas de pertinencia.</p>
         <p><strong>* Sueldo Promedio Wiener:</strong> No se compara contra la Encuesta 2025. Se calcula sobre egresados ocupados que declararon su tramo salarial (se excluye "Prefiero no decirlo"). No es comparable con 2025 por cambios en los tramos salariales y la distinta composición de cohortes encuestadas (2018-2024 vs. 2019-2025).</p>
       </div>
   `;
+
+  const tasaPEAn = trazabilidadCarreras?.totales?.totalPEA || 0;
 
   Charts.waitForReady().then(() => {
     createChartEmpleabilidadSexo();
@@ -496,7 +504,7 @@ export async function loadEmpleabilidadPage(container, data) {
                 const r = rankingPertinencia[idx];
                 if (context.datasetIndex === 0) {
                   const totalAfin = r.totalmenteRelacionadas + r.parcialmenteRelacionadas;
-                  return ' Pertinente: ' + Math.round(r.tasaPertinencia) + '% (' + totalAfin.toLocaleString() + ' de ' + r.trabajadores.toLocaleString() + ' ocupados)';
+                  return ' Pertinente: ' + Math.round(r.tasaPertinencia) + '% (' + totalAfin.toLocaleString() + ' de ' + r.totalPertinencia.toLocaleString() + ' ocupados)';
                 }
                 return ' No pertinente: ' + Math.round(100 - r.tasaPertinencia) + '%';
               }
@@ -515,7 +523,7 @@ export async function loadEmpleabilidadPage(container, data) {
       }
     );
 
-    // Nivel de Empleabilidad (Ocupados/PEA, oficial) vs. Pertinencia Laboral, por carrera:
+    // Nivel de ocupación sobre la PEA (Ocupados/PEA, oficial) vs. Pertinencia Laboral, por carrera:
     // barras agrupadas (no apiladas) para comparar directamente las dos tasas — NO son partes de
     // un mismo total, son dos indicadores independientes sobre poblaciones distintas (PEA vs.
     // ocupados que respondieron pertinencia), ver nota metodológica al pie de la página.
@@ -523,7 +531,7 @@ export async function loadEmpleabilidadPage(container, data) {
       empleabilidadPertinenciaCarreras.map(c => window.toTitleCase ? window.toTitleCase(c.carrera) : c.carrera),
       [
         {
-          label: 'Nivel de Empleabilidad',
+          label: 'Nivel de ocupación sobre la PEA',
           data: empleabilidadPertinenciaCarreras.map(c => Math.round(c.tasaEmpleabilidad)),
           backgroundColor: '#07C8CC',
           borderColor: '#07C8CC',
@@ -550,7 +558,7 @@ export async function loadEmpleabilidadPage(container, data) {
               label: (item) => {
                 const c = empleabilidadPertinenciaCarreras[item.dataIndex];
                 if (item.datasetIndex === 0) {
-                  return ` Nivel de Empleabilidad: ${Math.round(item.raw)}% (${c.ocupadosTotalPEA.toLocaleString()} de ${c.pea.toLocaleString()} en la PEA)`;
+                  return ` Nivel de ocupación sobre la PEA: ${Math.round(item.raw)}% (${c.ocupadosTotalPEA.toLocaleString()} de ${c.pea.toLocaleString()} en la PEA)`;
                 }
                 return ` Pertinencia Laboral: ${Math.round(item.raw)}% (sobre ${c.totalPertinencia.toLocaleString()} ocupados que respondieron)`;
               }
@@ -645,11 +653,12 @@ export async function loadEmpleabilidadPage(container, data) {
     );
 
     const ordenCronologico = [
-      'Ya me encontraba trabajando al egresar.',
+      'Ya me encontraba trabajando al egresar',
       'De 1 a 3 meses',
       'De 3 a 6 meses',
       'De 6 a 12 meses',
-      '12 meses a más'
+      'Más de 12 meses',
+      'No especifica'
     ];
     const sortedTiempo = Object.entries(tiempoPrimerEmpleo)
       .sort((a, b) => {
@@ -661,7 +670,7 @@ export async function loadEmpleabilidadPage(container, data) {
     const totalTiempoPrimerEmpleo = sortedTiempo.reduce((s, t) => s + t[1], 0);
     Charts.createBarChart('chart-tiempo-primer-empleo',
       sortedTiempo.map(t => {
-        if (t[0] === 'Ya me encontraba trabajando al egresar.') return ['Ya me encontraba', 'trabajando al egresar'];
+        if (t[0] === 'Ya me encontraba trabajando al egresar') return ['Ya me encontraba', 'trabajando al egresar'];
         return t[0];
       }),
       [{ label: 'Cantidad', data: sortedTiempo.map(t => t[1]), backgroundColor: '#07C8CC', borderColor: '#07C8CC', borderWidth: 1, borderRadius: 4, maxBarThickness: 60 }],
@@ -678,6 +687,30 @@ export async function loadEmpleabilidadPage(container, data) {
         }
       }
     );
+
+    [['chart-satisfaccion', 'satisfaccion'], ['chart-salario', 'salario'], ['chart-primer-empleo-relacion', 'primerEmpleo']]
+      .forEach(([id, campo]) => Charts.notaDe(id, campo, data));
+    const sinEsp = tiempoPrimerEmpleo['No especifica'] || 0;
+    Charts.nota('chart-tiempo-primer-empleo', totalTiempoPrimerEmpleo, sinEsp, 'no especifica (incluidos en n)');
+    const pert = PivotEngine.conteo('pertinencia', data);
+    Charts.nota('chart-tasa-pertinencia-carrera', pert.n, pert.sin);
+    Charts.nota('chart-empleabilidad-pertinencia-carrera', `Empleabilidad: n = ${tasaPEAn.toLocaleString('en-US')} (PEA) | Pertinencia: n = ${pert.n.toLocaleString('en-US')} · ${pert.sin.toLocaleString('en-US')} sin respuesta`);
+
+    const carreras = Object.entries(porCarreraPrimerEmpleo)
+      .filter(([nombre]) => !/marketing/i.test(nombre))
+      .sort((a, b) => b[1].si / b[1].n - a[1].si / a[1].n);
+    const pctSi = carreras.map(([, v]) => Math.round((v.si / v.n) * 100));
+    Charts.createHorizontalStackedBarChart('chart-primer-empleo-carrera',
+      carreras.map(([nombre, v]) => `${nombre} (n=${v.n})`),
+      [{ label: 'Sí', data: pctSi, backgroundColor: '#07C8CC' }, { label: 'No', data: pctSi.map(v => 100 - v), backgroundColor: '#D1D5DB' }],
+      {
+        scales: { x: { display: false } },
+        plugins: {
+          legend: { display: true, position: 'bottom' },
+          datalabels: { display: true, color: '#0a1b44', font: { family: "'Inter', sans-serif", size: 11, weight: '700' }, formatter: (v) => `${Math.round(typeof v === 'number' ? v : Number(v) || 0)}%` }
+        }
+      });
+    Charts.notaDe('chart-primer-empleo-carrera', 'primerEmpleo', data);
 
     const primerEmpleoLabels = Object.keys(primerEmpleoRelacionado);
     const primerEmpleoData = Object.values(primerEmpleoRelacionado);
@@ -755,6 +788,12 @@ function computeEmpleabilidadPorSegmento(data, segmentGetter) {
   }));
 }
 
+function notaSegmento(canvasId, data, resultados) {
+  const n = resultados.reduce((s, r) => s + r.pea, 0);
+  const pea = (data || []).filter(d => Calculations.classifyLaborStatus(d).esPEA).length;
+  Charts.nota(canvasId, n, pea - n);
+}
+
 function createChartEmpleabilidadSexo() {
   const ctx = document.getElementById('chart-exec-emp-sexo');
   if (!ctx) return;
@@ -818,6 +857,7 @@ function createChartEmpleabilidadSexo() {
     }
   };
 
+  notaSegmento('chart-exec-emp-sexo', data, resultados);
   activeCharts.empSexo = new Chart(ctx, {
     type: 'doughnut',
     data: {
@@ -883,6 +923,7 @@ function createChartEmpleabilidadEdad() {
   const labels = resultados.map(r => r.segmento);
   const values = resultados.map(r => Math.round(r.tasa));
 
+  notaSegmento('chart-exec-emp-edad', data, resultados);
   activeCharts.empEdad = new Chart(ctx, {
     type: 'bar',
     data: {
@@ -946,6 +987,7 @@ function createChartEmpleabilidadGeo() {
   const labels = resultados.map(r => r.segmento);
   const values = resultados.map(r => Math.round(r.pct));
 
+  Charts.nota('chart-exec-emp-geo', totalOcupados, Calculations.getRespuestasTrabajadores(data || []).length - totalOcupados);
   activeCharts.empGeo = new Chart(ctx, {
     type: 'bar',
     data: {

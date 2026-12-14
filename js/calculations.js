@@ -5,7 +5,7 @@ const Calculations = {
     condicion: '2. ¿Cuál es tu condición laboral actual?',
     // Columnas oficiales ya categorizadas por el equipo de datos de la universidad,
     // siguiendo la metodología OIT/INEI (PEA/No PEA + ocupado/desocupado dentro de la PEA).
-    // Son la ÚNICA fuente de verdad para "Nivel de Empleabilidad" en todo el dashboard.
+    // Son la ÚNICA fuente de verdad para "Nivel de ocupación sobre la PEA" en todo el dashboard.
     nivelEmpleabilidadFinal: 'Nivel de Empleabilidad Final',
     condicionPEA: 'Condición PEA',
     satisfaccion: '5. ¿Qué tan satisfecho te sientes con tu actividad laboral actual? (E: LEER TODA LA ESCALA)',
@@ -335,12 +335,18 @@ const Calculations = {
   },
 
   // Funciones principales
+  // Ocupado según la columna oficial (incluye a quien respondió "No" a la P1 pero está ocupado).
+  // Es la base de toda pregunta sobre el empleo actual, igual que en el informe.
+  esOcupado(d) {
+    return /^s[ií]/i.test(String(d[this.cols.nivelEmpleabilidadFinal] || '').trim());
+  },
+
   getRespuestasTrabajadores(data) {
-    return data.filter(d => d[this.cols.trabaja] === 'Sí');
+    return data.filter(d => this.esOcupado(d));
   },
 
   getRespuestasDesempleados(data) {
-    return data.filter(d => d[this.cols.trabaja] === 'No');
+    return data.filter(d => !this.esOcupado(d));
   },
 
   getTasaOcupacionGlobal(data) {
@@ -355,7 +361,7 @@ const Calculations = {
       const facultad = DataLoader.getFacultadForCarrera(d[this.cols.carrera]);
       if (!facultades[facultad]) facultades[facultad] = { total: 0, trabajadores: 0 };
       facultades[facultad].total++;
-      if (d[this.cols.trabaja] === 'Sí') facultades[facultad].trabajadores++;
+      if (this.esOcupado(d)) facultades[facultad].trabajadores++;
     });
     return Object.entries(facultades).map(([facultad, stats]) => ({
       facultad,
@@ -371,7 +377,7 @@ const Calculations = {
       const carrera = d[this.cols.carrera];
       if (!carreras[carrera]) carreras[carrera] = { total: 0, trabajadores: 0 };
       carreras[carrera].total++;
-      if (d[this.cols.trabaja] === 'Sí') carreras[carrera].trabajadores++;
+      if (this.esOcupado(d)) carreras[carrera].trabajadores++;
     });
     return Object.entries(carreras)
       .map(([carrera, stats]) => ({
@@ -922,7 +928,7 @@ const Calculations = {
     const totalNoPEA = tramiteGrado + inactivosEstudio + inactivosFamiliar + postulandoSerumsNoPEA + otrosInactivos;
 
     // Escenarios
-    const trabajadoresTotal = trabajando + emprendedores + serumsActivo; // Quienes laboran de forma directa
+    const trabajadoresTotal = ocupadosTotalPEA; // Quienes laboran de forma directa
     const tasaBruta = this.tasaOcupacion(trabajadoresTotal, total);
 
     const inactivosVoluntarios = inactivosEstudio + inactivosFamiliar + tramiteGrado;
@@ -932,9 +938,7 @@ const Calculations = {
     const tasaPEAOficial = this.tasaOcupacion(ocupadosTotalPEA, totalPEA);
     const tasaDesempleoPEA = this.tasaOcupacion(desocupadosTotalPEA, totalPEA);
 
-    const totalMeta = (typeof DataLoader !== 'undefined' && DataLoader.getUniverso && DataLoader.getUniverso().length > 0)
-      ? Math.ceil(DataLoader.getUniverso().length * (3742 / 11791))
-      : 3742;
+    const totalMeta = this.getTrazabilidadPEAPorCarrera(data).totales.totalMetaMuestral;
 
     return {
       total,
@@ -983,8 +987,8 @@ const Calculations = {
           tipo: 'ajustada'
         },
         {
-          nombre: 'Nivel de Empleabilidad (Estándar OIT / INEI)',
-          descripcion: 'Nivel de Empleabilidad: Población con ocupación activa o en búsqueda laboral',
+          nombre: 'Nivel de ocupación sobre la PEA (Estándar OIT / INEI)',
+          descripcion: 'Nivel de ocupación sobre la PEA: Población con ocupación activa o en búsqueda laboral',
           denominador: totalPEA,
           ocupados: ocupadosTotalPEA,
           tasa: tasaPEAOficial,
@@ -1016,9 +1020,10 @@ const Calculations = {
     const metasMuestrales = this.metasMuestrales;
 
     // Mapear universo por carrera
+    const claveCarrera = s => String(s || '').replace(/_x0000_/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
     const uniPorCarrera = {};
     dataUni.forEach(u => {
-      const c = (u.nombre_carrera || '').replace(/_x0000_/g, '').trim();
+      const c = claveCarrera(u.nombre_carrera);
       if (c) {
         uniPorCarrera[c] = (uniPorCarrera[c] || 0) + 1;
       }
@@ -1075,7 +1080,7 @@ const Calculations = {
 
     const listaCarreras = Object.values(carrerasMap).map(item => {
       const n = item.totalMuestra;
-      const N = uniPorCarrera[item.carrera] || 0;
+      const N = uniPorCarrera[claveCarrera(item.carrera)] || 0;
       const meta = this.getMetaMuestral(item.carrera, N) || Math.round(n * 1.16);
 
       const ocupadosTotalPEA = item.trabajando + item.emprendedores + item.iniciandoNegocio + item.serumsActivo;
@@ -1339,7 +1344,7 @@ const Calculations = {
 
     const segmentarGrupo = (dataset) => {
       const total = dataset.length;
-      const trabajadores = dataset.filter(d => d[this.cols.trabaja] === 'Sí');
+      const trabajadores = dataset.filter(d => this.esOcupado(d));
       const totalTrab = trabajadores.length;
       const tasaOcupacion = total > 0 ? (totalTrab / total) * 100 : 0;
 
@@ -1516,7 +1521,7 @@ const Calculations = {
       const carrera = d[this.cols.carrera];
       if (carreras[carrera]) {
         const pert = d[this.cols.pertinencia];
-        if (pert) carreras[carrera].pertinencia.push(pert);
+        if (pert && !/^no especifica/i.test(pert)) carreras[carrera].pertinencia.push(pert);
       }
     });
 
@@ -1669,7 +1674,7 @@ const Calculations = {
       
       obj.total++;
       
-      if (d[this.cols.trabaja] === 'Sí') {
+      if (this.esOcupado(d)) {
         obj.trabaja++;
         
         const pert = d[this.cols.pertinencia];
@@ -1720,7 +1725,7 @@ const Calculations = {
     let totalOcupados = 0;
     
     data.forEach(d => {
-      if (d[this.cols.trabaja] === 'Sí') {
+      if (this.esOcupado(d)) {
         totalOcupados++;
         let mod = d[this.cols.modalidad] ? d[this.cols.modalidad].trim() : 'No indica';
         if (mod === '') mod = 'No indica';
@@ -1788,10 +1793,7 @@ const Calculations = {
     const pctValidasUnicos = totalMuestra > 0 ? ((dnisUnicos / totalMuestra) * 100) : 0;
 
     // 2. Trabaja actualmente (81.5% del total)
-    const trabajaSi = data.filter(d => {
-      const t = (d[this.cols.trabaja] || '').trim().toLowerCase();
-      return t === 'sí' || t === 'si';
-    }).length;
+    const trabajaSi = data.filter(d => this.esOcupado(d)).length;
     const pctTrabaja = totalMuestra > 0 ? ((trabajaSi / totalMuestra) * 100) : 0;
 
     // 3. Ocupación de la PEA (95.0%)
@@ -1800,13 +1802,10 @@ const Calculations = {
     const ocupacionPEA = tot.tasaPEATotal;
 
     // Trabajadores con respuesta Sí
-    const trabajadores = data.filter(d => {
-      const t = (d[this.cols.trabaja] || '').trim().toLowerCase();
-      return t === 'sí' || t === 'si';
-    });
+    const trabajadores = this.getRespuestasTrabajadores(data);
 
     // 4. Pertinencia total o parcial (90.6%)
-    const pertValidos = trabajadores.filter(d => d[this.cols.pertinencia]);
+    const pertValidos = PivotEngine.conteo('pertinencia', data).rows;
     const pertAlta = pertValidos.filter(d => {
       const p = (d[this.cols.pertinencia] || '').toLowerCase();
       return p.includes('totalmente') || p.includes('parcialmente');
@@ -1814,7 +1813,7 @@ const Calculations = {
     const pctPertinencia = pertValidos.length > 0 ? ((pertAlta / pertValidos.length) * 100) : 0;
 
     // 5. Satisfacción laboral (88.3%)
-    const satValidos = trabajadores.filter(d => d[this.cols.satisfaccion]);
+    const satValidos = PivotEngine.conteo('satisfaccion', data).rows;
     const satAlta = satValidos.filter(d => {
       const s = (d[this.cols.satisfaccion] || '').toLowerCase();
       return s.includes('satisfecho') && !s.includes('insatisfecho');
@@ -1822,10 +1821,10 @@ const Calculations = {
     const pctSatisfaccion = satValidos.length > 0 ? ((satAlta / satValidos.length) * 100) : 0;
 
     // 6. Personal a cargo (40.8%)
-    const cargoValidos = trabajadores.filter(d => d[this.cols.personalCargo]);
+    const cargoValidos = PivotEngine.conteo('personalCargo', data).rows;
     const cargoSi = cargoValidos.filter(d => {
       const c = (d[this.cols.personalCargo] || '').toLowerCase();
-      return c.includes('sí') || c.includes('si');
+      return c.startsWith('sí') || c.startsWith('si');
     }).length;
     const pctPersonalCargo = cargoValidos.length > 0 ? ((cargoSi / cargoValidos.length) * 100) : 0;
 
@@ -1861,7 +1860,8 @@ const Calculations = {
       const p = (d[this.cols.posgrado] || '').trim().toLowerCase();
       return p === 'sí' || p === 'si';
     }).length;
-    const pctPosgrado = totalMuestra > 0 ? ((posgSi / totalMuestra) * 100) : 0;
+    const posgValidos = totalMuestra;
+    const pctPosgrado = PivotEngine.posgradoInforme(data).pct['Sí'];
 
     // 10. Interés en posgrado Wiener (55.3%)
     const colInteres = this.cols.interesPosgrado || '6. ¿Tienes interés en llevar un posgrado en la UNW a corto plazo?';
@@ -1869,15 +1869,13 @@ const Calculations = {
       const p = (d[colInteres] || d[this.cols.posgradoInteres] || '').trim().toLowerCase();
       return p.includes('sí') || p.includes('si');
     }).length;
-    const pctInteresPosgrado = totalMuestra > 0 ? ((interesSi / totalMuestra) * 100) : 0;
+    const interesValidos = PivotEngine.conteo('interesPosgrado', data).n;
+    const pctInteresPosgrado = interesValidos > 0 ? ((interesSi / interesValidos) * 100) : 0;
 
     // 11. NPS institucional (+39.6)
-    const npsTrab = trabajadores.map(d => parseInt(d[this.cols.nps])).filter(v => !isNaN(v) && v >= 0 && v <= 10);
     const colNpsDes = this.cols.npsDesempleado || '6. En una escala de 0 a 10, ¿qué tan probable es que recomiende la Universidad Norbert Wiener...?';
-    const npsDes = data.filter(d => (d[this.cols.trabaja] || '').trim().toLowerCase() !== 'sí')
-      .map(d => parseInt(d[colNpsDes] || d[this.cols.nps]))
+    const todosNPS = data.map(d => parseInt(d[this.cols.nps] || d[colNpsDes]))
       .filter(v => !isNaN(v) && v >= 0 && v <= 10);
-    const todosNPS = [...npsTrab, ...npsDes];
     const promotores = todosNPS.filter(v => v >= 9).length;
     const detractores = todosNPS.filter(v => v <= 6).length;
     const npsScore = todosNPS.length > 0 ? (((promotores - detractores) / todosNPS.length) * 100) : 0;
@@ -1913,7 +1911,7 @@ const Calculations = {
         color: '#0284c7'
       },
       ocupacionPEA: {
-        titulo: 'Nivel de Empleabilidad',
+        titulo: 'Nivel de ocupación sobre la PEA',
         valor: `${Math.round(ocupacionPEA)}%`,
         sub: `${tot.totalOcupadosConEmprendimiento.toLocaleString()} ocupados del mercado activo`,
         icono: 'fas fa-chart-line',
@@ -1957,14 +1955,14 @@ const Calculations = {
       conPosgrado: {
         titulo: 'Con Estudios de Posgrado',
         valor: `${Math.round(pctPosgrado)}%`,
-        sub: `${posgSi.toLocaleString()} de ${totalMuestra.toLocaleString()} cursaron posgrado`,
+        sub: `${posgSi.toLocaleString()} de ${posgValidos.toLocaleString()} cursaron posgrado`,
         icono: 'fas fa-graduation-cap',
         color: '#6366f1'
       },
       interesPosgrado: {
         titulo: 'Interés en Posgrado Wiener',
         valor: `${Math.round(pctInteresPosgrado)}%`,
-        sub: `${interesSi.toLocaleString()} de ${totalMuestra.toLocaleString()} con interés a corto plazo`,
+        sub: `${interesSi.toLocaleString()} de ${interesValidos.toLocaleString()} con interés a corto plazo`,
         icono: 'fas fa-university',
         color: '#ec4899'
       },

@@ -98,7 +98,7 @@ function renderDynamicKPIs(data, trazabilidadParam) {
     const defaultTotal = data ? data.length : 3592;
     const meta = traza?.totales?.totalMetaMuestral || 3742;
     const defaultAvance = meta > 0 ? Math.round((defaultTotal / meta) * 100) : 100;
-    const defaultTitles = ['Encuestas válidas', 'Avance Meta Muestral', 'Nivel de Empleabilidad', 'Pertinencia laboral', 'Satisfacción laboral', 'NPS Institucional'];
+    const defaultTitles = ['Encuestas válidas', 'Avance Meta Muestral', 'Nivel de ocupación sobre la PEA', 'Pertinencia laboral', 'Satisfacción laboral', 'NPS Institucional'];
     const defaultValues = [defaultTotal.toLocaleString(), `${defaultAvance}%`, '95.5%', '91%', '88%', '+40'];
     const defaultDescs = [
       'Total de respuestas válidas de egresados 2019–2025',
@@ -143,10 +143,7 @@ export async function loadResumenPage(container, data, filters = {}) {
   const totalMuestra = data ? data.length : 0;
 
   // 1. Trabaja actualmente
-  const trabajadores = (data || []).filter(d => {
-    const t = (d[Calculations?.cols?.trabaja] || '').trim().toLowerCase();
-    return t === 'sí' || t === 'si';
-  });
+  const trabajadores = Calculations.getRespuestasTrabajadores(data || []);
   const totalTrabajando = trabajadores.length;
   const pctTrabaja = totalMuestra > 0 ? (totalTrabajando / totalMuestra) * 100 : 81.5;
 
@@ -163,7 +160,7 @@ export async function loadResumenPage(container, data, filters = {}) {
   const pctOcupacionPEA = totalPEA > 0 ? (totalOcupadosPEA / totalPEA) * 100 : 0;
 
   // 3. Pertinencia laboral
-  const pertValidos = trabajadores.filter(d => d[Calculations?.cols?.pertinencia]);
+  const pertValidos = PivotEngine.conteo('pertinencia', data).rows;
   const pertAlta = pertValidos.filter(d => {
     const p = (d[Calculations?.cols?.pertinencia] || '').toLowerCase();
     return p.includes('totalmente') || p.includes('parcialmente');
@@ -173,7 +170,7 @@ export async function loadResumenPage(container, data, filters = {}) {
   const totalPertDenom = pertValidos.length;
 
   // 4. Satisfacción laboral
-  const satValidos = trabajadores.filter(d => d[Calculations?.cols?.satisfaccion]);
+  const satValidos = PivotEngine.conteo('satisfaccion', data).rows;
   const satAlta = satValidos.filter(d => {
     const s = (d[Calculations?.cols?.satisfaccion] || '').toLowerCase();
     return s.includes('satisfecho') && !s.includes('insatisfecho');
@@ -183,7 +180,8 @@ export async function loadResumenPage(container, data, filters = {}) {
   const totalSatDenom = satValidos.length;
 
   // 6. Desarrollo profesional (Personal a cargo y Ascensos)
-  const cargoValidos = trabajadores.filter(d => d[Calculations?.cols?.personalCargo]);
+  const cargo = PivotEngine.conteo('personalCargo', data);
+  const cargoValidos = cargo.rows;
   const cargoSi = cargoValidos.filter(d => {
     const c = (d[Calculations?.cols?.personalCargo] || '').toLowerCase();
     return c.startsWith('sí') || c.startsWith('si');
@@ -192,15 +190,8 @@ export async function loadResumenPage(container, data, filters = {}) {
   const countCargo = cargoSi;
   const totalCargo = cargoValidos.length;
 
-  // OJO: 'independiente' contiene 'dependiente' como subcadena; se excluye explícitamente.
-  const dependientes = trabajadores.filter(d => {
-    const c = (d[Calculations?.cols?.condicion] || '').toLowerCase();
-    return c.includes('dependiente') && !c.includes('independiente');
-  });
-  const ascValidos = dependientes.filter(d => {
-    const a = (d[Calculations?.cols?.ascenso] || '').trim().toLowerCase();
-    return a === 'sí' || a === 'si' || a === 'no';
-  });
+  const ascenso = PivotEngine.conteo('ascenso', data);
+  const ascValidos = ascenso.rows;
   const ascSi = ascValidos.filter(d => {
     const a = (d[Calculations?.cols?.ascenso] || '').toLowerCase();
     return a.includes('sí') || a.includes('si');
@@ -208,6 +199,10 @@ export async function loadResumenPage(container, data, filters = {}) {
   const pctAscensos = ascValidos.length > 0 ? (ascSi / ascValidos.length) * 100 : 0;
   const countAscensos = ascSi;
   const totalAscensos = ascValidos.length;
+
+  const campoNivel = PivotEngine.getFieldById('nivelCargo');
+  const JEFATURA = ['CEO / Fundador', 'Dirección / Gerencia', 'Jefe / Supervisor / Coordinador'];
+  const pctJefatura = totalTrabajando ? (trabajadores.filter(d => JEFATURA.includes(campoNivel.getValue(d))).length / totalTrabajando) * 100 : 0;
 
   // Obtener opciones de filtros para los selectores integrados
   const facultades = DataLoader?.getFacultades ? DataLoader.getFacultades() : ['Ciencias de la Salud', 'Derecho y Ciencia Política', 'Negocios', 'Ingeniería'];
@@ -278,7 +273,7 @@ export async function loadResumenPage(container, data, filters = {}) {
         
         <!-- Cohorte de Egreso -->
         <div class="exec-panel" data-visual-id="resumen-ocupacion-cohorte">
-          <div class="exec-panel-title" data-editable-id="resumen-panel-cohorte-title" data-editable-label="Gráfico 1: Título">Nivel de empleabilidad por año de egreso</div>
+          <div class="exec-panel-title" data-editable-id="resumen-panel-cohorte-title" data-editable-label="Gráfico 1: Título">Nivel de ocupación sobre la PEA por año de egreso</div>
           <div class="exec-chart-canvas-wrap">
             <canvas id="chart-exec-cohorte"></canvas>
           </div>
@@ -286,7 +281,7 @@ export async function loadResumenPage(container, data, filters = {}) {
 
         <!-- Facultad -->
         <div class="exec-panel" data-visual-id="resumen-ocupacion-facultad">
-          <div class="exec-panel-title" data-editable-id="resumen-panel-facultad-title" data-editable-label="Gráfico 2: Título">Nivel de Empleabilidad por facultad</div>
+          <div class="exec-panel-title" data-editable-id="resumen-panel-facultad-title" data-editable-label="Gráfico 2: Título">Nivel de ocupación sobre la PEA por facultad</div>
           <div class="exec-chart-canvas-wrap">
             <canvas id="chart-exec-facultad"></canvas>
           </div>
@@ -294,10 +289,10 @@ export async function loadResumenPage(container, data, filters = {}) {
 
       </div>
 
-      <!-- Nivel de Empleabilidad por Carrera (Barras Agrupadas) -->
+      <!-- Nivel de ocupación sobre la PEA por Carrera (Barras Agrupadas) -->
       <div class="exec-panel" data-visual-id="resumen-ocupacion-carrera" style="margin-bottom: 22px;">
         <div class="exec-panel-title" data-editable-id="resumen-panel-carrera-title" data-editable-label="Gráfico Carrera: Título">
-          <i class="fas fa-percentage" style="color: #07C8CC; margin-right: 8px;"></i> Nivel de Empleabilidad por Carrera
+          <i class="fas fa-percentage" style="color: #07C8CC; margin-right: 8px;"></i> Nivel de ocupación sobre la PEA por Carrera
         </div>
         <p class="exec-section-desc" style="margin: -6px 0 14px 0;">Comparativo porcentual de egresados ocupados frente a no ocupados por programa académico</p>
         <div class="exec-chart-canvas-wrap" style="height: 600px;">
@@ -353,7 +348,7 @@ export async function loadResumenPage(container, data, filters = {}) {
               <div class="exec-desarrollo-data">
                 <span class="exec-desarrollo-pct">${Math.round(pctPersonalCargo)}%</span>
               </div>
-              <div class="exec-desarrollo-sentence" data-editable-id="resumen-desarrollo-cargo-sentence" data-editable-label="Desarrollo: Cargo Descripción">${countCargo.toLocaleString()} de ${totalCargo.toLocaleString()} egresados ocupados tienen personal a su cargo.</div>
+              <div class="exec-desarrollo-sentence" data-editable-id="resumen-desarrollo-cargo-sentence" data-editable-label="Desarrollo: Cargo Descripción">${countCargo.toLocaleString()} de ${totalCargo.toLocaleString()} egresados ocupados tienen personal a su cargo. n = ${totalCargo.toLocaleString()} · ${cargo.sin.toLocaleString()} sin respuesta.</div>
             </div>
 
             <div class="exec-desarrollo-box">
@@ -361,9 +356,10 @@ export async function loadResumenPage(container, data, filters = {}) {
               <div class="exec-desarrollo-data">
                 <span class="exec-desarrollo-pct">${Math.round(pctAscensos)}%</span>
               </div>
-              <div class="exec-desarrollo-sentence" data-editable-id="resumen-desarrollo-ascensos-sentence" data-editable-label="Desarrollo: Ascensos Descripción">${countAscensos.toLocaleString()} de ${totalAscensos.toLocaleString()} egresados dependientes recibieron un ascenso en los últimos 5 años.</div>
+              <div class="exec-desarrollo-sentence" data-editable-id="resumen-desarrollo-ascensos-sentence" data-editable-label="Desarrollo: Ascensos Descripción">${countAscensos.toLocaleString()} de ${totalAscensos.toLocaleString()} egresados dependientes recibieron un ascenso en los últimos 5 años. n = ${totalAscensos.toLocaleString()} · ${ascenso.sin.toLocaleString()} sin respuesta.</div>
             </div>
           </div>
+          <p class="exec-section-desc" style="margin-top: 10px;">Tener personal a cargo (${Math.round(pctPersonalCargo)}%) no equivale a ocupar un cargo de jefatura (${pctJefatura.toFixed(1)}%): el nivel jerárquico se clasifica según el nombre del puesto, mientras que el personal a cargo indica si el egresado supervisa a otras personas, aunque su puesto no sea de jefatura.</p>
         </div>
 
       </div>
@@ -380,15 +376,15 @@ export async function loadResumenPage(container, data, filters = {}) {
         </div>
       </div>
 
-      <!-- Nivel de Empleabilidad por Condición Académica (Egresado / Bachiller / Titulado), con selector de facultad -->
+      <!-- Nivel de ocupación sobre la PEA por Condición Académica (Egresado / Bachiller / Titulado), con selector de facultad -->
       <div class="exec-section-header" style="margin-top: 24px; margin-bottom: 4px;">
         <i class="fas fa-user-graduate" style="color: #07C8CC; margin-right: 8px;"></i>
-        <span>Nivel de Empleabilidad por Condición Académica</span>
+        <span>Nivel de ocupación sobre la PEA por Condición Académica</span>
       </div>
       <p class="exec-section-desc">Egresado, Bachiller o Titulado — porcentaje ocupado sobre la PEA</p>
       <div class="exec-panel" data-visual-id="resumen-empleabilidad-grado" style="margin-bottom: 24px; margin-top: 12px;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;">
-          <div class="exec-panel-title" style="margin-bottom: 0;" data-editable-id="resumen-panel-grado-title" data-editable-label="Empleabilidad por Grado: Título">Nivel de Empleabilidad por Condición Académica</div>
+          <div class="exec-panel-title" style="margin-bottom: 0;" data-editable-id="resumen-panel-grado-title" data-editable-label="Empleabilidad por Grado: Título">Nivel de ocupación sobre la PEA por Condición Académica</div>
           <div class="exec-subcontrol-bar" id="exec-grado-facultad-selector-wrap">
             <span class="exec-subcontrol-label">Facultad:</span>
             <div class="exec-subcontrol-pills" id="exec-grado-facultad-pills">
@@ -433,32 +429,17 @@ export async function loadResumenPage(container, data, filters = {}) {
       </div>
       <p class="exec-section-desc" data-editable-id="resumen-no-trabaja-desc" data-editable-label="No Trabaja: Descripción">Del total de egresados sin empleo actual, cuántos lo están buscando activamente y cuántos no, y por qué.</p>
       <div class="exec-panel" data-visual-id="resumen-no-trabaja" style="margin-bottom: 24px; margin-top: 12px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;">
-          <div class="exec-panel-title" id="exec-no-trabaja-title" style="margin-bottom: 0;" data-editable-id="resumen-panel-no-trabaja-title" data-editable-label="No Trabaja: Título">Egresados en Búsqueda de Empleo</div>
-          <div class="exec-no-trabaja-toggle" id="exec-no-trabaja-toggle">
-            <button type="button" class="exec-toggle-btn active" data-grupo="pea">Buscando empleo <span class="exec-toggle-count" id="exec-toggle-count-pea"></span></button>
-            <button type="button" class="exec-toggle-btn" data-grupo="nopea">No busca empleo <span class="exec-toggle-count" id="exec-toggle-count-nopea"></span></button>
-          </div>
-        </div>
+        <div class="exec-panel-title" data-editable-id="resumen-panel-no-trabaja-title" data-editable-label="No Trabaja: Título">Egresados que no trabajan</div>
         <div class="exec-no-trabaja-grid">
           <div>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">
-              <div class="exec-no-trabaja-subtitle" id="exec-no-trabaja-subtitle" style="margin-bottom: 0;">Motivo principal</div>
-              <button type="button" id="exec-no-trabaja-otros-btn" class="exec-drilldown-back-btn" style="display: none;" title="Ver el desglose detallado de Otros motivos">
-                <i class="fas fa-chevron-down"></i> Ver desglose de Otros motivos
-              </button>
-              <button type="button" id="exec-no-trabaja-back-btn" class="exec-drilldown-back-btn" style="display: none;" title="Volver a la vista general de motivos">
-                <i class="fas fa-arrow-left"></i> Volver a motivos generales
-              </button>
-            </div>
-            <div class="exec-chart-canvas-wrap" style="height: 220px;">
+            <div class="exec-no-trabaja-subtitle">Motivo principal — inactivos (no buscan empleo)</div>
+            <div class="exec-chart-canvas-wrap" style="height: 300px;">
               <canvas id="chart-exec-no-trabaja-razon"></canvas>
             </div>
-            <p class="exec-section-desc" id="exec-no-trabaja-otros-note" style="margin-top: 8px; display: none;"></p>
           </div>
-          <div id="exec-no-trabaja-tiempo-wrap">
-            <div class="exec-no-trabaja-subtitle">Tiempo que llevan sin empleo</div>
-            <div class="exec-chart-canvas-wrap" style="height: 220px;">
+          <div>
+            <div class="exec-no-trabaja-subtitle">Tiempo sin empleo — buscan empleo activamente</div>
+            <div class="exec-chart-canvas-wrap" style="height: 300px;">
               <canvas id="chart-exec-no-trabaja-tiempo"></canvas>
             </div>
           </div>
@@ -471,7 +452,7 @@ export async function loadResumenPage(container, data, filters = {}) {
 
       <!-- Notas metodológicas y fuente -->
       <div class="exec-footer-notes">
-        <p data-editable-id="resumen-footer-note-1" data-editable-label="Nota Metodológica">Nota metodológica: Nivel de Empleabilidad = ocupados / (ocupados + buscadores activos).</p>
+        <p data-editable-id="resumen-footer-note-1" data-editable-label="Nota Metodológica">Nota metodológica: Nivel de ocupación sobre la PEA = ocupados / (ocupados + buscadores activos).</p>
         <p data-editable-id="resumen-footer-note-2" data-editable-label="Fuente de Datos">Fuente: Encuesta a Egresados 2026 – Universidad Norbert Wiener. Resultados finales consolidados (cohortes 2019–2025).</p>
       </div>
 
@@ -664,6 +645,7 @@ function createChartCohorte() {
   const ocupadosCounts = datosPorAnio.map(d => d.ocupados);
   const peaCounts = datosPorAnio.map(d => d.pea);
 
+  Charts.nota('chart-exec-cohorte', peaCounts.reduce((a, b) => a + b, 0));
   activeCharts.cohorte = new Chart(ctx, {
     type: 'bar',
     data: {
@@ -754,6 +736,7 @@ function createChartFacultad() {
   const peaCounts = facultades.map(f => f.pea);
   const colors = Charts.getRankedColors(values);
 
+  Charts.nota('chart-exec-facultad', peaCounts.reduce((a, b) => a + b, 0));
   activeCharts.facultad = new Chart(ctx, {
     type: 'bar',
     data: {
@@ -795,7 +778,7 @@ function createChartFacultad() {
   });
 }
 
-// Gráfico de Nivel de Empleabilidad por Carrera (Barras Horizontales Agrupadas: % Ocupados vs % No Ocupados)
+// Gráfico de Nivel de ocupación sobre la PEA por Carrera (Barras Horizontales Agrupadas: % Ocupados vs % No Ocupados)
 function createChartCarrera() {
   const ctx = document.getElementById('chart-exec-carrera');
   if (!ctx) return;
@@ -867,6 +850,12 @@ function createChartCarrera() {
   const ocupadosData = carrerasOrdenadas.map(c => Math.round(c.tasaPEA));
   const noOcupadosData = carrerasOrdenadas.map(c => Math.max(0, 100 - Math.round(c.tasaPEA)));
 
+  Charts.nota('chart-exec-carrera', carrerasOrdenadas.reduce((s, c) => s + c.pea, 0));
+  const marketing = (trazabilidad.carreras || []).find(c => c.carrera.toUpperCase().includes('MARKETING'));
+  if (marketing) {
+    const el = ctx.parentElement.parentElement.querySelector('[data-n-de="chart-exec-carrera"]');
+    if (el) el.textContent += ` · Administración y Marketing (n = ${marketing.pea}): ${Math.round(marketing.tasaPEA)}%, no graficada`;
+  }
   activeCharts.carrera = new Chart(ctx, {
     type: 'bar',
     data: {
@@ -978,10 +967,8 @@ function createChartTamanoEmpresaFacultad() {
   if (existing) existing.destroy();
 
   const data = (window.App && App.getFilteredData) ? App.getFilteredData() : (window.DataLoader ? DataLoader.getEncuestas() : []);
-  const trabajadores = (data || []).filter(d => {
-    const v = String(d[Calculations?.cols?.trabaja] || '').trim().toLowerCase();
-    return v.startsWith('sí') || v.startsWith('si');
-  });
+  const trabajadores = Calculations.getRespuestasTrabajadores(data || []);
+  Charts.notaDe('chart-exec-tamano-empresa-facultad', 'tamanoEmpresa', data);
 
   const tamanoField = window.PivotEngine && PivotEngine.fields.find(f => f.id === 'tamanoEmpresa');
   const NO_APLICA = new Set(['No aplica / No precisa', 'No especifica']);
@@ -1051,7 +1038,7 @@ function createChartTamanoEmpresaFacultad() {
   });
 }
 
-// Nivel de Empleabilidad (ocupados/PEA, misma clasificación oficial del resto del dashboard) por
+// Nivel de ocupación sobre la PEA (ocupados/PEA, misma clasificación oficial del resto del dashboard) por
 // Condición Académica (Egresado/Bachiller/Titulado, columna 'Grado Académico'), filtrable por
 // facultad con los botones superiores.
 function createChartEmpleabilidadGrado() {
@@ -1101,6 +1088,8 @@ function createChartEmpleabilidadGrado() {
   if (labels.length === 0) { Charts.showEmpty ? Charts.showEmpty('chart-exec-empleabilidad-grado') : null; return; }
   Charts.hideEmpty && Charts.hideEmpty('chart-exec-empleabilidad-grado');
 
+  const conGrado = peaCounts.reduce((a, b) => a + b, 0);
+  Charts.nota('chart-exec-empleabilidad-grado', conGrado, filtered.filter(d => Calculations.classifyLaborStatus(d).esPEA).length - conGrado);
   activeCharts.empleabilidadGrado = new Chart(ctx, {
     type: 'bar',
     data: {
@@ -1168,10 +1157,8 @@ function createChartVinculo() {
 
   // Calcular distribución de vínculo laboral desde datos
   const data = (window.App && App.getFilteredData) ? App.getFilteredData() : [];
-  const trabajadores = (data || []).filter(d => {
-    const t = (d[Calculations?.cols?.trabaja] || '').trim().toLowerCase();
-    return t === 'sí' || t === 'si';
-  });
+  const trabajadores = Calculations.getRespuestasTrabajadores(data || []);
+  Charts.notaDe('chart-exec-vinculo', 'condicion', data);
 
   // Se usa el campo 'condicion' de PivotEngine (no el texto crudo) porque la fuente puede
   // traer la respuesta textual completa del instrumento en vez de la etiqueta corta;
@@ -1290,13 +1277,9 @@ function createChartIngresos() {
     return match ? match[0] : '';
   };
 
-  const colTrabaja = Calculations?.cols?.trabaja || '1. ¿Actualmente te encuentras trabajando o realizando una actividad remunerada que genere ingresos?';
   const colSalario = Calculations?.cols?.salario || '9. ¿Cuál es tu ingreso mensual bruto aproximado? \n(Solicitamos esta información con el fin, de en caso te encuentres interesado en recibir información de ofertas laborales podamos enviar en base al sueldo base que percibes actualmente)';
 
-  const trabajadores = (data || []).filter(d => {
-    const v = String(d[colTrabaja] || '').trim().toLowerCase();
-    return v.startsWith('sí') || v.startsWith('si');
-  });
+  const trabajadores = Calculations.getRespuestasTrabajadores(data || []);
 
   // Filtrar por año de egreso seleccionado (o todos)
   const trabajadoresCohorte = ingresosSelectedCohort === 'all'
@@ -1310,13 +1293,14 @@ function createChartIngresos() {
   // Nota de declarantes
   const noteEl = document.getElementById('exec-ingresos-no-declara-note');
   if (noteEl) {
-    noteEl.textContent = `${totalDeclarantes.toLocaleString()} egresados reportaron su ingreso mensual; ${noDeclarantes.length.toLocaleString()} prefirieron no declararlo.`;
+    noteEl.textContent = `${totalDeclarantes.toLocaleString()} egresados reportaron su ingreso mensual; ${noDeclarantes.length.toLocaleString()} no lo declararon.`;
   }
 
   const labels = ordenSalarios.map(s => shortSalaryLabels[s]);
   const counts = ordenSalarios.map(s => declarantes.filter(d => resolverCategoriaSalario(d[colSalario]) === s).length);
   const values = counts.map(c => totalDeclarantes > 0 ? Math.round((c / totalDeclarantes) * 100) : 0);
   const maxYVal = Math.max(...values, 35);
+  Charts.nota('chart-exec-ingresos', totalDeclarantes, noDeclarantes.length);
 
   const chartDatasets = [{
     label: ingresosSelectedCohort === 'all' ? 'Todos los años' : `Egreso ${ingresosSelectedCohort}`,
@@ -1425,8 +1409,11 @@ let tiempoEmpleoState = { rama: 'trabaja' };
 
 function createChartTiempoPrimerEmpleo() {
   const data = (window.App && App.getFilteredData) ? App.getFilteredData() : (window.DataLoader ? DataLoader.getEncuestas() : []);
-  const distTrabaja = getTiempoPrimerEmpleoDist(data, 'trabaja');
-  const distNoTrabaja = getTiempoPrimerEmpleoDist(data, 'notrabaja');
+  const ocupados = PivotEngine.conteo('tiempoPrimerEmpleo', data).rows;
+  const campoTiempo = PivotEngine.getFieldById('tiempoPrimerEmpleo');
+  const distTrabaja = { counts: {}, total: ocupados.length };
+  ocupados.forEach(d => { const t = campoTiempo.getValue(d); distTrabaja.counts[t] = (distTrabaja.counts[t] || 0) + 1; });
+  const distNoTrabaja = getTiempoPrimerEmpleoDist(Calculations.getRespuestasDesempleados(data || []), 'notrabaja');
 
   const countTrabajaEl = document.getElementById('exec-toggle-count-tiempo-trabaja');
   const countNoTrabajaEl = document.getElementById('exec-toggle-count-tiempo-notrabaja');
@@ -1491,11 +1478,14 @@ function renderTiempoEmpleoGrupo(distTrabaja, distNoTrabaja) {
     rawCounts = [];
   }
 
+  const sinEspecificar = counts['No especifica'] || 0;
+  Charts.nota('chart-exec-tiempo-empleo', total, sinEspecificar, 'no especifica (incluidos en n)');
+
   const noteEl = document.getElementById('exec-tiempo-empleo-note');
   if (noteEl) {
     noteEl.textContent = rama === 'trabaja'
-      ? `Egresados que trabajan actualmente (Pregunta 11 del instrumento): ${total.toLocaleString()} respuestas válidas.`
-      : `Egresados que no trabajan actualmente pero sí tuvieron un primer empleo antes (Pregunta 4 del instrumento): ${total.toLocaleString()} respuestas válidas.`;
+      ? 'Egresados ocupados (Pregunta 11 del instrumento).'
+      : 'Egresados que no trabajan actualmente pero sí tuvieron un primer empleo antes (Pregunta 4 del instrumento).';
   }
 
   activeCharts.tiempoEmpleo = new Chart(ctx, {
@@ -1534,337 +1524,52 @@ function renderTiempoEmpleoGrupo(distTrabaja, distNoTrabaja) {
   });
 }
 
-// Estado del toggle PEA No Ocupados / No PEA del panel "No Trabaja"
-let noTrabajaState = { grupo: 'pea', drilldownOtros: false };
-
-function getNoTrabajaSegmentos(data) {
-  const peaNoOcupados = [];
-  const noPea = [];
-  (data || []).forEach(d => {
-    const info = Calculations?.classifyLaborStatus ? Calculations.classifyLaborStatus(d) : null;
-    if (!info || info.esOcupado) return; // Solo egresados que NO están ocupados
-    if (info.esPEA) peaNoOcupados.push({ d, info });
-    else noPea.push({ d, info });
+function barraResumen(id, labels, data, horizontal, formato) {
+  const ctx = document.getElementById(id);
+  if (!ctx) return null;
+  Chart.getChart(ctx)?.destroy();
+  return new Chart(ctx, {
+    type: 'bar',
+    data: { labels, datasets: [{ data, backgroundColor: '#07C8CC', borderRadius: 2, barPercentage: 0.7 }] },
+    options: {
+      indexAxis: horizontal ? 'y' : 'x', responsive: true, maintainAspectRatio: false,
+      layout: { padding: { top: horizontal ? 5 : 22, right: horizontal ? 70 : 10 } },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: item => ` ${formato(item.raw)}` } } },
+      scales: {
+        x: { beginAtZero: true, grid: { display: false }, ticks: { font: { size: 10, family: "'Inter', sans-serif" }, color: '#475569' } },
+        y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 10, family: "'Inter', sans-serif" }, color: '#1e293b', autoSkip: false } }
+      }
+    },
+    plugins: [{ id: 'execDataLabels', afterDatasetsDraw(chart) {
+      const { ctx } = chart;
+      chart.getDatasetMeta(0).data.forEach((bar, i) => {
+        ctx.save();
+        ctx.font = 'bold 11px Inter, sans-serif';
+        ctx.fillStyle = '#0a1b44';
+        ctx.textAlign = horizontal ? 'left' : 'center';
+        ctx.textBaseline = horizontal ? 'middle' : 'bottom';
+        ctx.fillText(formato(data[i]), horizontal ? bar.x + 6 : bar.x, horizontal ? bar.y : bar.y - 4);
+        ctx.restore();
+      });
+    } }]
   });
-  return { peaNoOcupados, noPea };
-}
-
-function countByLabel(rows) {
-  const counts = {};
-  rows.forEach(({ info }) => { counts[info.label] = (counts[info.label] || 0) + 1; });
-  return Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .map(([label, count]) => ({ label, count }));
-}
-
-// Nivel principal para No PEA (3 categorías limpias y minimalistas)
-function getNoPeaResumenDist(noPea) {
-  let countPersonales = 0;
-  let countEstudios = 0;
-  let countOtros = 0;
-  const colRazon = Calculations?.cols?.razonNoTrabaja;
-
-  noPea.forEach(({ d }) => {
-    const r = (d[colRazon] || '').trim();
-    if (r.includes('personales') || r.includes('familiares')) {
-      countPersonales++;
-    } else if (r.toLowerCase().includes('posgrado') || r.includes('Carrera')) {
-      countEstudios++;
-    } else {
-      countOtros++;
-    }
-  });
-
-  const dist = [];
-  if (countPersonales > 0) dist.push({ label: 'Motivos personales o familiares', count: countPersonales });
-  if (countOtros > 0) dist.push({ label: `Otros motivos (${countOtros.toLocaleString()})`, count: countOtros, isOtros: true });
-  if (countEstudios > 0) dist.push({ label: 'Estudiando posgrado u otra carrera', count: countEstudios });
-
-  return dist.sort((a, b) => b.count - a.count);
-}
-
-// Desglose interactivo (drilldown) de "Otros motivos" a partir de la columna oficial
-function getNoPeaOtrosDrilldownDist(noPea) {
-  const counts = {};
-  const colRazon = Calculations?.cols?.razonNoTrabaja;
-  const colCat = Calculations?.cols?.razonNoTrabajaCategorizada;
-
-  noPea.forEach(({ d }) => {
-    const r = (d[colRazon] || '').trim();
-    const esOtros = !r.includes('personales') && !r.includes('familiares') && !r.toLowerCase().includes('posgrado') && !r.includes('Carrera');
-    if (!esOtros) return;
-
-    const cat = (d[colCat] || '').trim();
-    let label = 'Otros motivos no especificados';
-    if (cat.includes('Trámite') || cat.includes('Tesis') || cat.includes('Título')) {
-      label = 'En trámite de tesis / título profesional';
-    } else if (cat.includes('SERUMS')) {
-      label = 'Postulando / Preparándose para el SERUMS';
-    } else if (cat.includes('Viaje') || cat.includes('Descanso')) {
-      label = 'Viaje, descanso o reciente retorno del extranjero';
-    } else if (cat.includes('Fin de contrato') || cat.includes('Cese laboral')) {
-      label = 'Fin de contrato o cese laboral reciente';
-    }
-    counts[label] = (counts[label] || 0) + 1;
-  });
-
-  return Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .map(([label, count]) => ({ label, count }));
-}
-
-function countTiempoDesempleo(rows) {
-  const orden = ['De 1 a 3 meses', 'De 3 a 6 meses', 'De 6 a 12 meses', 'Más de 12 meses'];
-  const counts = {};
-  rows.forEach(({ d }) => {
-    const raw = (d[Calculations?.cols?.tiempoDesempleo] || '').trim().replace(/\.$/, '');
-    if (raw) counts[raw] = (counts[raw] || 0) + 1;
-  });
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  return orden
-    .filter(k => counts[k])
-    .map(k => ({ label: k, count: counts[k], pct: total > 0 ? Math.round((counts[k] / total) * 100) : 0 }));
 }
 
 function createChartNoTrabaja() {
   const data = (window.App && App.getFilteredData) ? App.getFilteredData() : (window.DataLoader ? DataLoader.getEncuestas() : []);
-  const { peaNoOcupados, noPea } = getNoTrabajaSegmentos(data);
 
-  const countPeaEl = document.getElementById('exec-toggle-count-pea');
-  const countNoPeaEl = document.getElementById('exec-toggle-count-nopea');
-  if (countPeaEl) countPeaEl.textContent = peaNoOcupados.length.toLocaleString();
-  if (countNoPeaEl) countNoPeaEl.textContent = noPea.length.toLocaleString();
+  const motivos = PivotEngine.distribucion('razonNoTrabaja', data);
+  const inactivos = PivotEngine.conteo('razonNoTrabaja', data).n;
+  const pct = v => inactivos ? Math.round((v / inactivos) * 100) : 0;
+  activeCharts.noTrabajaRazon = barraResumen('chart-exec-no-trabaja-razon', motivos.map(m => m[0]), motivos.map(m => m[1]), true, v => `${v.toLocaleString('en-US')} (${pct(v)}%)`);
+  Charts.nota('chart-exec-no-trabaja-razon', inactivos, motivos.find(m => m[0] === 'No especifica')?.[1] || 0, 'no especifica (incluidos en n)');
 
-  const backBtn = document.getElementById('exec-no-trabaja-back-btn');
-  if (backBtn) {
-    if (!backBtn.dataset) backBtn.dataset = {};
-    if (!backBtn.dataset.bound) {
-      backBtn.dataset.bound = '1';
-      backBtn.addEventListener('click', () => {
-        noTrabajaState.drilldownOtros = false;
-        renderNoTrabajaGrupo(peaNoOcupados, noPea);
-      });
-    }
-  }
-
-  const otrosBtn = document.getElementById('exec-no-trabaja-otros-btn');
-  if (otrosBtn) {
-    if (!otrosBtn.dataset) otrosBtn.dataset = {};
-    if (!otrosBtn.dataset.bound) {
-      otrosBtn.dataset.bound = '1';
-      otrosBtn.addEventListener('click', () => {
-        noTrabajaState.drilldownOtros = true;
-        renderNoTrabajaGrupo(peaNoOcupados, noPea);
-      });
-    }
-  }
-
-  const toggle = document.getElementById('exec-no-trabaja-toggle');
-  if (toggle) {
-    if (!toggle.dataset) toggle.dataset = {};
-    if (!toggle.dataset.bound) {
-      toggle.dataset.bound = '1';
-      toggle.querySelectorAll('.exec-toggle-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          toggle.querySelectorAll('.exec-toggle-btn').forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-          noTrabajaState.grupo = btn.dataset ? btn.dataset.grupo : btn.getAttribute('data-grupo');
-          noTrabajaState.drilldownOtros = false; // Reset al cambiar de grupo
-          renderNoTrabajaGrupo(peaNoOcupados, noPea);
-        });
-      });
-    }
-  }
-
-  renderNoTrabajaGrupo(peaNoOcupados, noPea);
-}
-
-function renderNoTrabajaGrupo(peaNoOcupados, noPea) {
-  const grupo = noTrabajaState.grupo;
-  const isOtrosDrilldown = (grupo === 'nopea' && noTrabajaState.drilldownOtros);
-
-  const titleEl = document.getElementById('exec-no-trabaja-title');
-  if (titleEl) {
-    titleEl.textContent = grupo === 'pea'
-      ? 'Egresados en Búsqueda de Empleo'
-      : (isOtrosDrilldown ? 'Desglose Detallado de Otros Motivos' : 'Egresados que No Trabajan');
-  }
-
-  const backBtn = document.getElementById('exec-no-trabaja-back-btn');
-  if (backBtn) {
-    backBtn.style.display = isOtrosDrilldown ? 'inline-flex' : 'none';
-  }
-
-  const otrosBtn = document.getElementById('exec-no-trabaja-otros-btn');
-
-  const subtitleEl = document.getElementById('exec-no-trabaja-subtitle');
-  if (subtitleEl) {
-    if (grupo === 'pea') {
-      subtitleEl.textContent = 'Motivo principal — Egresados que buscan empleo activamente';
-    } else if (isOtrosDrilldown) {
-      subtitleEl.textContent = 'Sub-categorías oficiales de la columna Razón No Trabaja - Categorizado (Final)';
-    } else {
-      subtitleEl.textContent = 'Motivo principal — Egresados que no buscan empleo (inactivos)';
-    }
-  }
-
-  let dist = [];
-  if (grupo === 'pea') {
-    dist = countByLabel(peaNoOcupados);
-  } else if (isOtrosDrilldown) {
-    dist = getNoPeaOtrosDrilldownDist(noPea);
-  } else {
-    dist = getNoPeaResumenDist(noPea);
-  }
-
-  const labels = dist.map(x => x.label);
-  const values = dist.map(x => x.count);
-  const totalSubGrupo = values.reduce((a, b) => a + b, 0);
-
-  const otrosItem = dist.find(x => x.isOtros);
-  const otrosCount = otrosItem ? otrosItem.count : 0;
-
-  if (otrosBtn) {
-    otrosBtn.style.display = (grupo === 'nopea' && !isOtrosDrilldown && otrosCount > 0) ? 'inline-flex' : 'none';
-  }
-
-  const otrosNoteEl = document.getElementById('exec-no-trabaja-otros-note');
-  if (otrosNoteEl) {
-    if (grupo === 'pea') {
-      otrosNoteEl.style.display = 'none';
-    } else if (isOtrosDrilldown) {
-      otrosNoteEl.style.display = 'block';
-      otrosNoteEl.textContent = `Desglose oficial de los ${totalSubGrupo.toLocaleString()} egresados categorizados en "Otros motivos" (columna Razón No Trabaja - Categorizado, Final).`;
-    } else if (otrosCount > 0) {
-      otrosNoteEl.style.display = 'block';
-      otrosNoteEl.textContent = `"Otros motivos" agrupa ${otrosCount.toLocaleString()} egresados con razones menos frecuentes (trámite de título, SERUMS, viajes, cese laboral, etc.). Usa el botón de arriba para ver el desglose completo.`;
-    } else {
-      otrosNoteEl.style.display = 'none';
-    }
-  }
-
-  const bgColors = labels.map(() => '#07C8CC');
-  const hoverColors = labels.map(() => '#06b6d4');
-
-  const ctx = document.getElementById('chart-exec-no-trabaja-razon');
-  if (ctx) {
-    const existing = Chart.getChart(ctx);
-    if (existing) existing.destroy();
-    activeCharts.noTrabajaRazon = new Chart(ctx, {
-      type: 'bar',
-      data: {
-        labels: labels.length > 0 ? labels : ['Sin datos'],
-        datasets: [{
-          data: values,
-          backgroundColor: bgColors,
-          hoverBackgroundColor: hoverColors,
-          borderRadius: 2,
-          barPercentage: isOtrosDrilldown ? 0.62 : 0.52,
-          categoryPercentage: 0.82
-        }]
-      },
-      options: {
-        indexAxis: 'y',
-        responsive: true,
-        maintainAspectRatio: false,
-        layout: { padding: { top: 5, right: 40, left: 0, bottom: 0 } },
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              label: (item) => {
-                const val = Number(item.raw);
-                if (isOtrosDrilldown) {
-                  const pct = totalSubGrupo > 0 ? Math.round((val / totalSubGrupo) * 100) : 0;
-                  return ` ${val.toLocaleString()} egresados (${pct}% de Otros)`;
-                }
-                return ` ${val.toLocaleString()} egresados`;
-              }
-            }
-          }
-        },
-        scales: {
-          x: {
-            beginAtZero: true,
-            ticks: { font: { size: 10, family: 'Inter' }, color: '#64748b', precision: 0 },
-            grid: { color: '#f1f5f9', drawBorder: false }
-          },
-          y: {
-            ticks: {
-              font: { size: 11, family: 'Inter', weight: '500' },
-              color: '#1e293b',
-              autoSkip: false
-            },
-            grid: { display: false }
-          }
-        }
-      },
-      plugins: [{
-        id: 'execDataLabels',
-        afterDatasetsDraw(chart) {
-          const { ctx } = chart;
-          chart.data.datasets.forEach((ds, di) => {
-            const meta = chart.getDatasetMeta(di);
-            if (meta.hidden) return;
-            meta.data.forEach((bar, i) => {
-              const val = ds.data[i];
-              if (val == null) return;
-              ctx.save();
-              ctx.font = 'bold 11px Inter, sans-serif';
-              ctx.fillStyle = '#0a1b44';
-              ctx.textAlign = 'left';
-              ctx.textBaseline = 'middle';
-              ctx.fillText(`${Number(val).toLocaleString()}`, bar.x + 6, bar.y);
-              ctx.restore();
-            });
-          });
-        }
-      }]
-    });
-  }
-
-  const tiempoWrap = document.getElementById('exec-no-trabaja-tiempo-wrap');
-  if (tiempoWrap) tiempoWrap.style.display = grupo === 'pea' ? 'block' : 'none';
-
-  const tCtx = document.getElementById('chart-exec-no-trabaja-tiempo');
-  if (grupo === 'pea' && tCtx) {
-    const tiempoDist = countTiempoDesempleo(peaNoOcupados);
-    const tLabels = tiempoDist.map(x => x.label);
-    const tValues = tiempoDist.map(x => x.pct);
-    const tCounts = tiempoDist.map(x => x.count);
-    const existingT = Chart.getChart(tCtx);
-    if (existingT) existingT.destroy();
-    activeCharts.noTrabajaTiempo = new Chart(tCtx, {
-      type: 'bar',
-      data: {
-        labels: tLabels.length > 0 ? tLabels : ['Sin datos'],
-        datasets: [{ data: tValues, rawCounts: tCounts, backgroundColor: '#07C8CC', borderRadius: 2, barPercentage: 0.6, categoryPercentage: 0.8 }]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false,
-        layout: { padding: { top: 22, right: 10, left: 0, bottom: 0 } },
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              label: (item) => {
-                const count = item.dataset.rawCounts?.[item.dataIndex] || 0;
-                return ` ${Math.round(item.raw)}% (${count.toLocaleString()} egresados)`;
-              }
-            }
-          }
-        },
-        scales: {
-          y: { min: 0, max: Math.max(50, ...tValues), ticks: { stepSize: 10, callback: (v) => `${v}%`, font: { size: 10, family: 'Inter' }, color: '#64748b' }, grid: { color: '#f1f5f9', drawBorder: false } },
-          x: { ticks: { font: { size: 10, family: 'Inter', weight: '500' }, color: '#475569' }, grid: { display: false } }
-        }
-      },
-      plugins: [{ id: 'execDataLabels', afterDatasetsDraw(chart) { const { ctx } = chart; chart.data.datasets.forEach((ds, di) => { const meta = chart.getDatasetMeta(di); if (meta.hidden) return; meta.data.forEach((bar, i) => { const val = ds.data[i]; if (val == null) return; ctx.save(); ctx.font = 'bold 11px Inter, sans-serif'; ctx.fillStyle = '#0a1b44'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(`${Math.round(Number(val))}%`, bar.x, bar.y - 4); ctx.restore(); }); }); } }]
-    });
-  } else if (tCtx) {
-    const leftover = Chart.getChart(tCtx);
-    if (leftover) leftover.destroy();
-  }
+  const orden = ['De 1 a 3 meses', 'De 3 a 6 meses', 'De 6 a 12 meses', 'Más de 12 meses'];
+  const tiempo = Object.fromEntries(PivotEngine.distribucion('tiempoDesempleo', data));
+  const c = PivotEngine.conteo('tiempoDesempleo', data);
+  const labels = orden.filter(k => tiempo[k]);
+  activeCharts.noTrabajaTiempo = barraResumen('chart-exec-no-trabaja-tiempo', labels, labels.map(k => Math.round((tiempo[k] / c.n) * 100)), false, v => `${v}%`);
+  Charts.nota('chart-exec-no-trabaja-tiempo', c.n, c.sin);
 }
 
 // Restaurar un gráfico oficial específico por su visualId

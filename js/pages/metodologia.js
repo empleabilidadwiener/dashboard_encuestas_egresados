@@ -12,7 +12,7 @@ export async function loadMetodologiaPage(container, data) {
             <span class="exec-date">Metodología</span>
           </div>
           <h1 class="exec-header-title">Metodología de Medición</h1>
-          <div class="exec-header-subtitle">Estándar OIT / INEI para el Nivel de Empleabilidad y marco muestral institucional</div>
+          <div class="exec-header-subtitle">Estándar OIT / INEI para el Nivel de ocupación sobre la PEA y marco muestral institucional</div>
         </div>
         <div class="exec-panel" style="padding: 60px 20px; text-align: center; margin-top: 24px;">
           <i class="fas fa-filter" style="font-size: 44px; color: #94a3b8; margin-bottom: 16px;"></i>
@@ -48,7 +48,7 @@ export async function loadMetodologiaPage(container, data) {
           <span class="exec-date">Metodología</span>
         </div>
         <h1 class="exec-header-title">Metodología de Medición</h1>
-        <div class="exec-header-subtitle">Estándar OIT / INEI para el Nivel de Empleabilidad, pertinencia laboral autoreportada y marco muestral institucional</div>
+        <div class="exec-header-subtitle">Estándar OIT / INEI para el Nivel de ocupación sobre la PEA, pertinencia laboral autoreportada y marco muestral institucional</div>
         <div style="margin-top: 12px; margin-bottom: 8px; display: flex; gap: 10px; flex-wrap: wrap;">
           <button type="button" class="btn btn-sm btn-primary" onclick="window.abrirModalInstrumento && window.abrirModalInstrumento()" style="background: #07C8CC; border-color: #07C8CC; color: #0a1b44; font-weight: 700; border-radius: 8px; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; font-size: 13px;">
             <i class="fas fa-clipboard-list"></i> Ver Cuestionario Completo (Instrumento Oficial 2026)
@@ -69,10 +69,10 @@ export async function loadMetodologiaPage(container, data) {
       <!-- SECCIÓN: METODOLOGÍA OIT / INEI -->
       <div class="exec-panel" style="margin-bottom: 24px; padding: 20px 24px; border-left: 4px solid #88E788;">
         <div style="font-size: 16px; font-weight: 700; color: #0a1b44; margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
-          <i class="fas fa-balance-scale" style="color: #166534;"></i> Metodología de Medición del Empleo y Nivel de Empleabilidad (Estándar OIT / INEI)
+          <i class="fas fa-balance-scale" style="color: #166534;"></i> Metodología de Medición del Empleo y Nivel de ocupación sobre la PEA (Estándar OIT / INEI)
         </div>
         <p style="font-size: 13px; color: #475569; margin-bottom: 16px; line-height: 1.6;">
-          Conforme a las recomendaciones de la <strong>Organización Internacional del Trabajo (OIT)</strong> y el <strong>INEI</strong>, el indicador de <strong>Nivel de Empleabilidad</strong> considera a quienes ejercen o buscan activamente una actividad laboral en el mercado activo:
+          Conforme a las recomendaciones de la <strong>Organización Internacional del Trabajo (OIT)</strong> y el <strong>INEI</strong>, el indicador de <strong>Nivel de ocupación sobre la PEA</strong> considera a quienes ejercen o buscan activamente una actividad laboral en el mercado activo:
         </p>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;">
@@ -88,7 +88,7 @@ export async function loadMetodologiaPage(container, data) {
               <li><strong>Buscando trabajo activamente:</strong> ${(sensibilidadPEA.buscanActivamente || 0).toLocaleString()} egresados (Entrevistas, convocatorias y CAS).</li>
             </ul>
             <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(136, 231, 136, 0.3); font-size: 12px; font-weight: 700; color: #166534;">
-              Nivel de Empleabilidad: ${Math.round(tasaPEA)}% | Tasa de Desocupación: ${Math.round(tasaDesempleo)}%
+              Nivel de ocupación sobre la PEA: ${tasaPEA.toFixed(1)}% | Tasa de Desocupación: ${tasaDesempleo.toFixed(1)}%
             </div>
           </div>
 

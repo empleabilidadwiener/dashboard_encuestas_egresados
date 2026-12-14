@@ -145,9 +145,9 @@ export async function loadOcupacionPage(container, data) {
       <!-- Tarjetas de Métricas Principales (6 KPIs) -->
       <div class="exec-kpis-container" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: 24px;">
         <div class="exec-kpi-box kpi-tint-wiener">
-          <div class="exec-kpi-title" data-editable-id="ocupacion-kpi-empleabilidad-title" data-editable-label="KPI: Título Nivel de Empleabilidad">Nivel de Empleabilidad</div>
-          <div class="exec-kpi-number" data-editable-id="ocupacion-kpi-empleabilidad-number" data-editable-label="KPI: Nivel de Empleabilidad">${(tot.tasaPEATotal || 0).toFixed(1)}%</div>
-          <div class="exec-kpi-desc" data-editable-id="ocupacion-kpi-empleabilidad-desc" data-editable-label="KPI: Descripción Nivel de Empleabilidad">Egresados con empleo o actividad</div>
+          <div class="exec-kpi-title" data-editable-id="ocupacion-kpi-empleabilidad-title" data-editable-label="KPI: Título Nivel de ocupación sobre la PEA">Nivel de ocupación sobre la PEA</div>
+          <div class="exec-kpi-number" data-editable-id="ocupacion-kpi-empleabilidad-number" data-editable-label="KPI: Nivel de ocupación sobre la PEA">${(tot.tasaPEATotal || 0).toFixed(1)}%</div>
+          <div class="exec-kpi-desc" data-editable-id="ocupacion-kpi-empleabilidad-desc" data-editable-label="KPI: Descripción Nivel de ocupación sobre la PEA">${tot.totalOcupadosConEmprendimiento.toLocaleString()} de ${tot.totalPEA.toLocaleString()} (PEA) · ${(data.length ? (tot.totalOcupadosConEmprendimiento / data.length) * 100 : 0).toFixed(1)}% del total encuestado</div>
         </div>
 
         <div class="exec-kpi-box kpi-tint-white">
@@ -158,8 +158,8 @@ export async function loadOcupacionPage(container, data) {
 
         <div class="exec-kpi-box kpi-tint-white">
           <div class="exec-kpi-title">Tasa de Desocupación</div>
-          <div class="exec-kpi-number text-warning">${Math.round(tot.tasaDesempleoTotal)}%</div>
-          <div class="exec-kpi-desc">Egresados sin empleo</div>
+          <div class="exec-kpi-number text-warning">${tot.tasaDesempleoTotal.toFixed(1)}%</div>
+          <div class="exec-kpi-desc">Buscan empleo, sobre la PEA</div>
         </div>
 
         <div class="exec-kpi-box kpi-tint-white">
@@ -203,7 +203,7 @@ export async function loadOcupacionPage(container, data) {
       <!-- Gráfico de Ocupación por Año de Egreso -->
       <div class="exec-section-header" style="margin-top: 24px; margin-bottom: 4px;">
         <i class="fas fa-chart-bar" style="color: #07C8CC; margin-right: 8px;"></i>
-        <span>Nivel de Empleabilidad por Año de Egreso (2019 - 2025)</span>
+        <span>Nivel de ocupación sobre la PEA por Año de Egreso (2019 - 2025)</span>
       </div>
       <p class="exec-section-desc">Comparativo anual de egresados ocupados vs no ocupados y nivel de empleabilidad por cohorte</p>
       
@@ -219,7 +219,7 @@ export async function loadOcupacionPage(container, data) {
                 <th class="text-center text-success" style="padding: 10px; font-weight: 600;">Ocupados (n)</th>
                 <th class="text-center text-warning" style="padding: 10px; font-weight: 600;">No Ocupados (n)</th>
                 <th class="text-center" style="padding: 10px; font-weight: 600;">Total</th>
-                <th class="text-center text-success" style="padding: 10px; font-weight: 600;">Nivel de Empleabilidad</th>
+                <th class="text-center text-success" style="padding: 10px; font-weight: 600;">Nivel de ocupación sobre la PEA</th>
                 <th class="text-center text-warning" style="padding: 10px; font-weight: 600;">Tasa de Desocupación</th>
               </tr>
             </thead>
@@ -281,21 +281,21 @@ export async function loadOcupacionPage(container, data) {
                 <td style="padding: 12px;"><strong>1. Tasa Bruta</strong><br><small class="text-muted">Todos los encuestados</small></td>
                 <td class="text-center" style="padding: 12px;">${escBase.ocupados.toLocaleString()}</td>
                 <td class="text-center" style="padding: 12px;">${escBase.denominador.toLocaleString()}</td>
-                <td class="text-center font-bold" style="padding: 12px;">${Math.round(escBase.tasa)}%</td>
+                <td class="text-center font-bold" style="padding: 12px;">${escBase.tasa.toFixed(1)}%</td>
                 <td class="text-center" style="padding: 12px;"><span class="badge badge-semaforo-verde">±${Math.round(escBase.margenError)}%</span></td>
               </tr>
               <tr style="border-bottom: 1px solid #f1f5f9;">
                 <td style="padding: 12px;"><strong>2. Tasa Ajustada</strong><br><small class="text-muted">Excluyendo inactivos no disponibles</small></td>
                 <td class="text-center" style="padding: 12px;">${escAjustado.ocupados.toLocaleString()}</td>
                 <td class="text-center" style="padding: 12px;">${escAjustado.denominador.toLocaleString()}</td>
-                <td class="text-center font-bold text-info" style="padding: 12px;">${Math.round(escAjustado.tasa)}%</td>
+                <td class="text-center font-bold text-info" style="padding: 12px;">${escAjustado.tasa.toFixed(1)}%</td>
                 <td class="text-center" style="padding: 12px;"><span class="badge badge-semaforo-verde">±${Math.round(escAjustado.margenError)}%</span></td>
               </tr>
               <tr style="background-color: #f0fdf4;">
-                <td style="padding: 12px;"><strong>3. Nivel de Empleabilidad</strong><br><small class="text-muted">Estándar oficial (OIT / INEI)</small></td>
+                <td style="padding: 12px;"><strong>3. Nivel de ocupación sobre la PEA</strong><br><small class="text-muted">Estándar oficial (OIT / INEI)</small></td>
                 <td class="text-center" style="padding: 12px;">${escPEA.ocupados.toLocaleString()}</td>
                 <td class="text-center" style="padding: 12px;">${escPEA.denominador.toLocaleString()}</td>
-                <td class="text-center font-bold text-success" style="font-size: 15px; padding: 12px;">${Math.round(escPEA.tasa)}%</td>
+                <td class="text-center font-bold text-success" style="font-size: 15px; padding: 12px;">${escPEA.tasa.toFixed(1)}%</td>
                 <td class="text-center" style="padding: 12px;"><span class="badge badge-semaforo-verde">±${Math.round(escPEA.margenError)}%</span></td>
               </tr>
             </tbody>
@@ -429,10 +429,10 @@ export async function loadOcupacionPage(container, data) {
         <p class="exec-section-desc" id="ocupacion-practicas-cargo-note" style="margin-top: 8px; display: none;"></p>
       </div>
 
-      <!-- Nivel de Empleabilidad según Prácticas Preprofesionales -->
+      <!-- Nivel de ocupación sobre la PEA según Prácticas Preprofesionales -->
       <div class="exec-panel" style="margin-bottom: 24px; margin-top: 0;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 4px;">
-          <div class="exec-panel-title" style="margin-bottom: 0;">Nivel de Empleabilidad según Prácticas Preprofesionales</div>
+          <div class="exec-panel-title" style="margin-bottom: 0;">Nivel de ocupación sobre la PEA según Prácticas Preprofesionales</div>
           <div class="exec-subcontrol-bar" id="ocupacion-practicas-empleabilidad-cohort-selector-wrap">
             <span class="exec-subcontrol-label">Año de egreso:</span>
             <div class="exec-subcontrol-pills" id="ocupacion-practicas-empleabilidad-cohort-pills">
@@ -481,6 +481,17 @@ export async function loadOcupacionPage(container, data) {
   `;
 
   Charts.waitForReady().then(() => {
+    const peaMostrada = carrerasOrdenadas.reduce((s, c) => s + c.pea, 0);
+    Charts.nota('chart-pie-ocupacion-desempleo', tot.totalPEA);
+    Charts.nota('chart-ocupacion-anios', tot.totalPEA);
+    Charts.nota('chart-ocupados-muestra-carrera', peaMostrada);
+    [['chart-condicion', 'condicion'], ['chart-tamano-empresa', 'tamanoEmpresa'], ['chart-zona-geografica', 'zonaGeografica'],
+     ['chart-nivel-cargo', 'nivelCargo'], ['chart-cargo-actual', 'cargoActual']].forEach(([id, campo]) => Charts.notaDe(id, campo, data));
+    const conEmpleador = Calculations.getTopEmpleadores(trabajadores, Infinity).reduce((s, e) => s + e.cantidad, 0);
+    Charts.nota('chart-top-empleadores', conEmpleador, trabajadores.length - conEmpleador, 'sin empleador identificable');
+    const sumar = o => Object.values(o).reduce((a, b) => a + b, 0);
+    Charts.nota('chart-progresion-carrera', `Primer empleo: n = ${sumar(primerEmpleoCounts).toLocaleString('en-US')} · ${(data.length - sumar(primerEmpleoCounts)).toLocaleString('en-US')} sin respuesta | Cargo actual: n = ${PivotEngine.conteo('nivelCargo', data).n.toLocaleString('en-US')} · ${PivotEngine.conteo('nivelCargo', data).sin.toLocaleString('en-US')} sin respuesta`);
+
     // Gráfico Circular: Ocupados vs No Ocupados
     Charts.createDoughnutChart('chart-pie-ocupacion-desempleo',
       ['Ocupados', 'No Ocupados'],
@@ -588,7 +599,7 @@ export async function loadOcupacionPage(container, data) {
         },
         {
           type: 'line',
-          label: 'Nivel de Empleabilidad (%)',
+          label: 'Nivel de ocupación sobre la PEA (%)',
           data: datosPorAnio.map(d => Math.round(d.tasaOcupacion)),
           borderColor: '#0a1b44',
           backgroundColor: '#0a1b44',
@@ -628,7 +639,7 @@ export async function loadOcupacionPage(container, data) {
             max: 100,
             title: {
               display: true,
-              text: 'Nivel de Empleabilidad (%)',
+              text: 'Nivel de ocupación sobre la PEA (%)',
               font: { family: "'Inter', sans-serif", size: 12, weight: '600' }
             },
             ticks: {
@@ -656,7 +667,7 @@ export async function loadOcupacionPage(container, data) {
                 const idx = context.dataIndex;
                 const it = datosPorAnio[idx];
                 if (context.dataset.type === 'line') {
-                  return ` Nivel de Empleabilidad: ${Math.round(context.parsed.y)}% (${it.ocupados.toLocaleString()} de ${it.pea.toLocaleString()} egresados)`;
+                  return ` Nivel de ocupación sobre la PEA: ${Math.round(context.parsed.y)}% (${it.ocupados.toLocaleString()} de ${it.pea.toLocaleString()} egresados)`;
                 }
                 const val = context.parsed.y;
                 const pct = it.pea > 0 ? Math.round((val / it.pea) * 100) : 0;
@@ -667,8 +678,8 @@ export async function loadOcupacionPage(container, data) {
           datalabels: {
             display: true, color: '#0a1b44',
             font: { family: "'Inter', sans-serif", size: 10.5, weight: '700' },
-            // Línea de Nivel de Empleabilidad: %. Barras de Ocupados/No Ocupados: cantidad (n).
-            formatter: (v, dataset) => dataset.label === 'Nivel de Empleabilidad (%)' ? `${v}%` : v.toLocaleString()
+            // Línea de Nivel de ocupación sobre la PEA: %. Barras de Ocupados/No Ocupados: cantidad (n).
+            formatter: (v, dataset) => dataset.label === 'Nivel de ocupación sobre la PEA (%)' ? `${v}%` : v.toLocaleString()
           }
         }
       }
@@ -938,7 +949,7 @@ export async function loadOcupacionPage(container, data) {
     // === PRÁCTICAS PREPROFESIONALES (Egresados NID: Negocios, Ingeniería, Derecho) ===
     const dataEncuestas = data || (DataLoader?.getEncuestas ? DataLoader.getEncuestas() : []);
     const getPracticasNIDData = () => {
-      return (dataEncuestas || []).filter(d => DataLoader && DataLoader.isNID ? DataLoader.isNID(d[Calculations?.cols?.carrera]) : false);
+      return PivotEngine.bases.practicasNID ? (dataEncuestas || []).filter(PivotEngine.bases.practicasNID) : [];
     };
 
     const getAnioEgreso = (row) => {
@@ -975,6 +986,8 @@ export async function loadOcupacionPage(container, data) {
       const values = labels.map(k => Math.round((counts[k] / total) * 100));
       const rawCounts = labels.map(k => counts[k]);
       const colors = Charts.getRankedColors(values);
+      const contados = rawCounts.reduce((a, b) => a + b, 0);
+      Charts.nota(canvasId, contados, nid.length - contados);
 
       const centerPct = values.length > 0 ? values[0] : '0';
       const centerLabel = labels.length > 0 ? labels[0] : '';
@@ -1093,6 +1106,8 @@ export async function loadOcupacionPage(container, data) {
         }
       }
 
+      const contados = filas.reduce((s, f) => s + porPracticas[f].total, 0);
+      Charts.nota(canvasId, contados, nid.length - contados);
       Charts.createStackedBarChart(canvasId, filasLabel, datasets, {
         scales: { y: { display: false }, x: { maxRotation: 0, minRotation: 0 } },
         plugins: {
@@ -1181,6 +1196,8 @@ export async function loadOcupacionPage(container, data) {
         backgroundColor: paleta[i % paleta.length]
       }));
 
+      const contados = filas.reduce((s, f) => s + porPracticas[f].total, 0);
+      Charts.nota(canvasId, contados, nid.length - contados);
       Charts.createHorizontalStackedBarChart(canvasId, filasLabel, datasets, {
         scales: { x: { display: false } },
         layout: { padding: { right: 38 } },
@@ -1207,7 +1224,7 @@ export async function loadOcupacionPage(container, data) {
       });
     };
 
-    // 4. Nivel de Empleabilidad según Prácticas Preprofesionales (Tiempo de inserción)
+    // 4. Nivel de ocupación sobre la PEA según Prácticas Preprofesionales (Tiempo de inserción)
     let practicasEmpleabilidadSelectedCohort = 'all';
 
     const renderPracticasEmpleabilidad = () => {
@@ -1264,6 +1281,8 @@ export async function loadOcupacionPage(container, data) {
         }
       }
 
+      const contados = filas.reduce((s, f) => s + porPracticas[f].total, 0);
+      Charts.nota(canvasId, contados, nid.length - contados);
       Charts.createStackedBarChart(canvasId, filasLabel, datasets, {
         scales: { y: { display: false }, x: { maxRotation: 0, minRotation: 0 } },
         plugins: {

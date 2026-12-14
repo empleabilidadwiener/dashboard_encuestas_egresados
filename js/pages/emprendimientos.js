@@ -100,13 +100,13 @@ export async function loadEmprendimientosPage(container, data) {
 
         <div class="exec-kpi-box kpi-tint-green">
           <div class="exec-kpi-title">Formalizados (RUC Activo)</div>
-          <div class="exec-kpi-number">${formalizados > 0 ? Math.round((formalizados / totalEmprendedores) * 100) + '%' : 'N/D'}</div>
+          <div class="exec-kpi-number">${formalizados > 0 ? Math.round((formalizados / (formalizados + enProceso + noFormalizados)) * 100) + '%' : 'N/D'}</div>
           <div class="exec-kpi-desc">${formalizados.toLocaleString()} negocios con registro formal</div>
         </div>
 
         <div class="exec-kpi-box kpi-tint-white">
           <div class="exec-kpi-title">En Proceso de Trámite</div>
-          <div class="exec-kpi-number text-warning">${enProceso > 0 ? Math.round((enProceso / totalEmprendedores) * 100) + '%' : '0%'}</div>
+          <div class="exec-kpi-number text-warning">${enProceso > 0 ? Math.round((enProceso / (formalizados + enProceso + noFormalizados)) * 100) + '%' : '0%'}</div>
           <div class="exec-kpi-desc">${enProceso.toLocaleString()} en proceso de formalización</div>
         </div>
 
@@ -201,6 +201,10 @@ export async function loadEmprendimientosPage(container, data) {
         `).join('');
       }
     }
+
+    Charts.nota('chart-emp-formalizacion', totalForm, totalEmprendedores - totalForm);
+    Charts.nota('chart-emp-afinidad', afines + noAfines, totalEmprendedores - afines - noAfines);
+    Charts.nota('chart-emp-carreras', totalEmprendedores);
 
     // 2. Afinidad (Dona)
     const totalAfin = afines + noAfines;

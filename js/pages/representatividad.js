@@ -165,12 +165,12 @@ export async function loadRepresentatividadPage(container, data, filters) {
               <div style="display: flex; flex-direction: column; gap: 10px; font-size: 13px;">
                 <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #e2e8f0; padding-bottom: 6px;">
                   <span style="color: #64748b; font-weight: 600;"><i class="fas fa-building" style="margin-right: 6px; color: #07C8CC;"></i><span data-editable-id="rep-ficha-entidad-label" data-editable-label="Ficha: Etiqueta Entidad">Entidad / Consultora:</span></span>
-                  <span style="font-weight: 700; color: #0a1b44; text-align: right;" data-editable-id="rep-ficha-entidad" data-editable-label="Ficha: Entidad Ejecutora">ICCPN BPO Consultora</span>
+                  <span style="font-weight: 700; color: #0a1b44; text-align: right;" data-editable-id="rep-ficha-entidad" data-editable-label="Ficha: Entidad Ejecutora">IMA GO! (1ra parte) / ICCPN BPO Consultora (2da parte)</span>
                 </div>
 
                 <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #e2e8f0; padding-bottom: 6px;">
                   <span style="color: #64748b; font-weight: 600;"><i class="fas fa-calendar-alt" style="margin-right: 6px; color: #07C8CC;"></i><span data-editable-id="rep-ficha-fecha-campo-label" data-editable-label="Ficha: Etiqueta Fecha Campo">Fecha Estimada de Campo:</span></span>
-                  <span style="font-weight: 700; color: #0a1b44; text-align: right;" data-editable-id="rep-ficha-fecha-campo" data-editable-label="Ficha: Fecha Estimada de Campo">Agosto – Octubre 2026</span>
+                  <span style="font-weight: 700; color: #0a1b44; text-align: right;" data-editable-id="rep-ficha-fecha-campo" data-editable-label="Ficha: Fecha Estimada de Campo">Julio – Octubre 2026</span>
                 </div>
 
                 <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #e2e8f0; padding-bottom: 6px;">
@@ -228,7 +228,7 @@ export async function loadRepresentatividadPage(container, data, filters) {
         <div class="exec-kpi-box kpi-tint-white">
           <div class="exec-kpi-title" data-editable-id="rep-kpi-4-title" data-editable-label="KPI Cobertura 4: Título">Avance de Cobertura</div>
           <div class="exec-kpi-number" style="color: #0a1b44;">${Math.round(tot.avanceMetaGlobal)}%</div>
-          <div class="exec-kpi-desc" data-editable-id="rep-kpi-4-desc" data-editable-label="KPI Cobertura 4: Descripción">Superávit muestral institucional</div>
+          <div class="exec-kpi-desc" data-editable-id="rep-kpi-4-desc" data-editable-label="KPI Cobertura 4: Descripción">Respuestas frente a la meta teórica</div>
         </div>
       </div>
 
@@ -248,6 +248,7 @@ export async function loadRepresentatividadPage(container, data, filters) {
                 <th class="text-center">Universo (N)</th>
                 <th class="text-center">Meta (n)</th>
                 <th class="text-center">Respuestas</th>
+                <th class="text-center">Cobertura del universo</th>
                 <th class="text-center">Cumplimiento</th>
                 <th class="text-center">Margen de Error **</th>
               </tr>
@@ -258,7 +259,7 @@ export async function loadRepresentatividadPage(container, data, filters) {
           </table>
         </div>
         <div style="padding: 10px 20px; font-size: 11px; color: #64748b; background: #f8fafc; border-top: 1px solid #f1f5f9;">
-          * Ordenado según volumen del universo de egresados. ** Nivel de confianza del 95% (Z = 1.96, p = q = 0.5).
+          * Ordenado según volumen del universo de egresados. ** Nivel de confianza del 95% (Z = 1.96, p = q = 0.5). La meta total es la suma de las metas por programa.${_bajoMeta(data, universo)}
         </div>
       </div>
 
@@ -412,6 +413,18 @@ export async function loadRepresentatividadPage(container, data, filters) {
   });
 }
 
+function _bajoMeta(encuestas, universo) {
+  const norm = (s) => (s || '').replace(/\s+/g, ' ').trim().toUpperCase();
+  const contar = (rows, k) => rows.reduce((m, r) => { const c = norm(r[k]); m[c] = (m[c] || 0) + 1; return m; }, {});
+  const uni = contar(universo, 'nombre_carrera');
+  const enc = contar(encuestas, 'CARRERA');
+  const bajo = Object.keys(uni)
+    .filter(c => (enc[c] || 0) < Calculations.getMetaMuestral(c, uni[c]))
+    .sort((a, b) => uni[b] - uni[a])
+    .map(c => window.toTitleCase(c));
+  return bajo.length ? ` ${bajo.length} programas no alcanzaron su meta: ${bajo.join(', ')}.` : '';
+}
+
 function _generarTablaRepresentatividad(encuestas, universo) {
   const norm = (s) => (s || '').replace(/_x0000_/g, '').replace(/\u0000/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
 
@@ -421,8 +434,6 @@ function _generarTablaRepresentatividad(encuestas, universo) {
   encuestas.forEach(e => { const c = norm(e['CARRERA']); carrerasEnc[c] = (carrerasEnc[c] || 0) + 1; });
 
   let allCarreras = [...new Set([...Object.keys(carrerasUniv), ...Object.keys(carrerasEnc)])];
-  // Excluir carrera descontinuada / no representativa
-  allCarreras = allCarreras.filter(c => !c.toUpperCase().includes('MARKETING'));
 
   allCarreras.sort((a, b) => {
     const uA = carrerasUniv[a] || 0; const uB = carrerasUniv[b] || 0;
@@ -446,7 +457,8 @@ function _generarTablaRepresentatividad(encuestas, universo) {
     'NUTRICIÓN Y DIETÉTICA': 'Nutrición y Dietética',
     'MEDICINA HUMANA': 'Medicina Humana',
     'INGENIERÍA INDUSTRIAL Y DE GESTIÓN EMPRESARIAL': 'Ingeniería Industrial',
-    'ADMINISTRACIÓN EN TURISMO Y HOTELERÍA': 'Administración en Turismo y Hotelería'
+    'ADMINISTRACIÓN EN TURISMO Y HOTELERÍA': 'Administración en Turismo y Hotelería',
+    'ADMINISTRACIÓN Y MARKETING': 'Administración y Marketing'
   };
 
   const rows = allCarreras.map(carrera => {
@@ -468,7 +480,7 @@ function _generarTablaRepresentatividad(encuestas, universo) {
     const cumpClass = cumplimiento >= 100 ? 'font-bold' : (cumplimiento >= 80 ? 'text-dark font-bold' : 'text-warning font-bold');
     const cumpStyle = cumplimiento >= 100 ? 'color: #07C8CC;' : '';
 
-    return `<tr><td style="font-weight: 600; color: #0a1b44;">${nombre}</td><td class="text-center font-bold text-muted">${univ.toLocaleString()}</td><td class="text-center font-bold">${meta.toLocaleString()}</td><td class="text-center font-bold" style="color: #07C8CC;">${enc.toLocaleString()}</td><td class="text-center ${cumpClass}" style="${cumpStyle}">${cumplimiento}%</td><td class="text-center">${meBadge}</td></tr>`;
+    return `<tr><td style="font-weight: 600; color: #0a1b44;">${nombre}</td><td class="text-center font-bold text-muted">${univ.toLocaleString()}</td><td class="text-center font-bold">${meta.toLocaleString()}</td><td class="text-center font-bold" style="color: #07C8CC;">${enc.toLocaleString()}</td><td class="text-center">${univ ? (enc / univ * 100).toFixed(1) : '0.0'}%</td><td class="text-center ${cumpClass}" style="${cumpStyle}">${cumplimiento}%</td><td class="text-center">${meBadge}</td></tr>`;
   });
 
   const totalUniv = Object.values(carrerasUniv).reduce((a, b) => a + b, 0);
@@ -477,5 +489,5 @@ function _generarTablaRepresentatividad(encuestas, universo) {
   const totalCumplimiento = totalMeta > 0 ? Math.round((totalEnc / totalMeta) * 100) : 0;
   const meTotal = totalEnc > 0 ? Math.round((totalUniv > totalEnc ? Calculations.margenErrorFinito(totalEnc, totalUniv, 0.5) : Calculations.margenError(0.5, totalEnc)) * 100) : '-';
 
-  return rows.join('') + `<tr class="table-total font-bold" style="background: #f8fafc; border-top: 2px solid #e2e8f0;"><td class="text-right pl-3" style="font-weight: 700; color: #0a1b44;">TOTAL INSTITUCIONAL</td><td class="text-center font-bold text-muted">${totalUniv.toLocaleString()}</td><td class="text-center font-bold">${totalMeta.toLocaleString()}</td><td class="text-center font-bold" style="color: #07C8CC;">${totalEnc.toLocaleString()}</td><td class="text-center font-bold" style="color: #07C8CC;">${totalCumplimiento}%</td><td class="text-center"><span class="badge badge-semaforo-verde" style="display: inline-block; padding: 3px 10px; border-radius: 6px; font-weight: 700; font-size: 11px;">±${meTotal}%</span></td></tr>`;
+  return rows.join('') + `<tr class="table-total font-bold" style="background: #f8fafc; border-top: 2px solid #e2e8f0;"><td class="text-right pl-3" style="font-weight: 700; color: #0a1b44;">TOTAL INSTITUCIONAL</td><td class="text-center font-bold text-muted">${totalUniv.toLocaleString()}</td><td class="text-center font-bold">${totalMeta.toLocaleString()}</td><td class="text-center font-bold" style="color: #07C8CC;">${totalEnc.toLocaleString()}</td><td class="text-center font-bold">${totalUniv ? (totalEnc / totalUniv * 100).toFixed(1) : '0.0'}%</td><td class="text-center font-bold" style="color: #07C8CC;">${totalCumplimiento}%</td><td class="text-center"><span class="badge badge-semaforo-verde" style="display: inline-block; padding: 3px 10px; border-radius: 6px; font-weight: 700; font-size: 11px;">±${meTotal}%</span></td></tr>`;
 }

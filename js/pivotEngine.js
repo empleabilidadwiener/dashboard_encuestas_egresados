@@ -67,11 +67,11 @@ const PivotEngine = {
     // --- Situación Laboral ---
     {
       id: 'trabaja',
-      label: '¿Trabaja actualmente? (Nivel de Empleabilidad)',
+      label: '¿Trabaja actualmente? (Nivel de ocupación sobre la PEA)',
       category: 'Laboral',
       type: 'categorical',
       // Fuente: Calculations.classifyLaborStatus (misma clasificación oficial PEA/Ocupado que
-      // el KPI "Nivel de Empleabilidad" en todo el dashboard). No se lee el texto crudo de la
+      // el KPI "Nivel de ocupación sobre la PEA" en todo el dashboard). No se lee el texto crudo de la
       // pregunta 1 directamente porque la columna oficial "Nivel de Empleabilidad Final" puede
       // reclasificar como ocupado a alguien que respondió "No" (p.ej. emprendedores, SERUMS).
       // Quienes están fuera de la PEA (no buscan empleo) se excluyen del cálculo, igual que en
@@ -161,6 +161,7 @@ const PivotEngine = {
       getValue: (row) => {
         const val = row['2.3.1 ¿El emprendimiento está relacionado con su profesión?'] || '';
         const str = String(val).trim().toLowerCase();
+        if (/^no especifica/i.test(str)) return 'No especifica';
         if (str.startsWith('sí') || str.startsWith('si')) return 'Sí';
         if (str.startsWith('no')) return 'No';
         return str ? String(val).trim() : 'No aplica / No precisa';
@@ -232,10 +233,17 @@ const PivotEngine = {
         const val = row['1. ¿Cuál es la principal razón por la que no te encuentras trabajando actualmente?'] || '';
         const str = String(val).trim();
         if (!str) return 'Trabaja actualmente / No aplica';
-        if (str.includes('estudio') || str.includes('Posgrado') || str.includes('Carrera')) return 'Estudia posgrado / otra carrera';
-        if (str.includes('familiar') || str.includes('hijos')) return 'Motivos familiares / personales';
-        if (str.includes('busca') || str.includes('oportunidad')) return 'En búsqueda activa de empleo';
-        return str;
+        if (str.includes('buscando')) return 'Buscando empleo activamente';
+        if (str.includes('proyecto personal')) return 'Iniciando un proyecto propio';
+        if (str.includes('Posgrado')) return 'Estudiando un posgrado u otra carrera';
+        if (str.includes('familiares')) return 'Motivos personales o familiares';
+        const cat = String(row['Razón No Trabaja - Categorizado (Final)'] || '');
+        if (cat.includes('Trámite')) return 'Trámite de título, bachiller o tesis';
+        if (cat.includes('SERUMS')) return 'Postulando o preparando el SERUMS';
+        if (cat.includes('Viaje')) return 'Viaje, descanso o retorno del extranjero';
+        if (cat.includes('contrato') || cat.includes('Cese')) return 'Cese laboral, sin intención de búsqueda';
+        if (cat.includes('salud')) return 'Motivos de salud';
+        return 'No especifica';
       }
     },
 
@@ -248,6 +256,7 @@ const PivotEngine = {
       getValue: (row) => {
         const val = row['8. ¿Tienes personal a tu cargo?'] || '';
         const str = String(val).trim().replace(/\.$/, '');
+        if (/^no especifica/i.test(str)) return 'No especifica';
         if (!str) return 'No precisa';
         const lower = str.toLowerCase();
         // El instrumento define 4 alternativas (no un binario Sí/No): preservarlas todas.
@@ -266,6 +275,7 @@ const PivotEngine = {
       getValue: (row) => {
         const val = row['7. ¿Has recibido algún ascenso en los últimos 5 años? (No se pregunta a emprendedores/ni independientes)'] || '';
         const str = String(val).trim().toLowerCase();
+        if (/^no especifica/i.test(str)) return 'No especifica';
         if (str.startsWith('sí') || str.startsWith('si')) return 'Sí';
         if (str.startsWith('no')) return 'No';
         return str ? String(val).trim() : 'No aplica / No precisa';
@@ -277,8 +287,10 @@ const PivotEngine = {
       category: 'Crecimiento',
       type: 'categorical',
       getValue: (row) => {
-        const val = row['12. ¿Tu primer empleo estuvo relacionado con la carrera estudiada?'] || '';
+        const val = row['12. ¿Tu primer empleo estuvo relacionado con la carrera estudiada?']
+                 || row['5. ¿Tu primer empleo estuvo relacionado con la carrera estudiada?'] || '';
         const str = String(val).trim().toLowerCase();
+        if (/^no especifica/i.test(str)) return 'No especifica';
         if (str.startsWith('sí') || str.startsWith('si')) return 'Sí';
         if (str.startsWith('no')) return 'No';
         return str ? String(val).trim() : 'No precisa';
@@ -294,8 +306,9 @@ const PivotEngine = {
                  || row['9. ¿Cuánto tiempo (en meses) lograste obtener tu primer trabajo luego de haber egresado? ']
                  || row['tiempoPrimerEmpleo']
                  || '';
-        const str = String(val).trim();
-        return str || 'No precisa';
+        const str = String(val).trim().replace(/\.$/, '');
+        if (!str) return 'No especifica';
+        return str === '12 meses a más' ? 'Más de 12 meses' : str;
       }
     },
     {
@@ -306,6 +319,7 @@ const PivotEngine = {
       getValue: (row) => {
         const val = row['10. (Solo para egresados NID) ¿Realizaste prácticas preprofesionales durante tu carrera?'] || '';
         const str = String(val).trim().replace(/\.$/, '');
+        if (/^no especifica/i.test(str)) return 'No especifica';
         if (str.toLowerCase().startsWith('sí') || str.toLowerCase().startsWith('si')) return 'Sí';
         if (str.toLowerCase().startsWith('no')) return 'No';
         return str || 'No aplica / No precisa';
@@ -319,6 +333,7 @@ const PivotEngine = {
       getValue: (row) => {
         const val = row['3. ¿Has trabajado anteriormente?'] || '';
         const str = String(val).trim().toLowerCase();
+        if (/^no especifica/i.test(str)) return 'No especifica';
         if (str.startsWith('sí') || str.startsWith('si')) return 'Sí';
         if (str.startsWith('no')) return 'No';
         return str ? String(val).trim() : 'Trabaja actualmente / No aplica';
@@ -352,7 +367,6 @@ const PivotEngine = {
         }
         if (str.includes('1500') && (str.includes('Hasta') || str.includes('menos'))) return 'Hasta S/ 1,500';
         if (str.includes('1501') || (str.includes('1500') && str.includes('3000'))) return 'S/ 1,501 a S/ 3,000';
-        if (str.includes('3000') || str.includes('3001') || str.includes('Más') || str.includes('Mayor')) return 'Más de S/ 3,000';
         return str;
       }
     },
@@ -366,6 +380,7 @@ const PivotEngine = {
       getValue: (row) => {
         const val = row['6. ¿La actividad laboral que desempeña actualmente está relacionada con la carrera que estudió?'] || '';
         const str = String(val).trim();
+        if (/^no especifica/i.test(str)) return 'No especifica';
         if (!str) return 'No precisa';
         if (str.toLowerCase().includes('totalmente')) return 'Totalmente relacionada';
         if (str.toLowerCase().includes('parcialmente')) return 'Parcialmente relacionada';
@@ -988,4 +1003,69 @@ const PivotEngine = {
 };
 
 // Exponer globalmente
+// A quién se le hace cada pregunta: define la base de cada gráfico y sus "sin respuesta".
+// Las preguntas que no figuran aquí se le hacen a todos los egresados.
+(() => {
+  const ocupado = r => Calculations.esOcupado(r);
+  const laboral = r => Calculations.classifyLaborStatus(r);
+  const buscaEmpleo = r => { const i = laboral(r); return i.esPEA && !i.esOcupado; };
+  const ocupadoDe = (...tipos) => r => ocupado(r) && tipos.includes(PivotEngine.getFieldById('condicion').getValue(r));
+  const con = (campo, valor) => r => PivotEngine.getFieldById(campo).getValue(r) === valor;
+  const DEPENDIENTE = ocupadoDe('Dependiente');
+  const PROPIETARIO = ocupadoDe('Propietario / Emprendimiento');
+
+  PivotEngine.bases = {
+    trabaja: r => laboral(r).esPEA,
+    condicion: ocupado, modalidad: ocupado, rubro: ocupado, zonaGeografica: ocupado,
+    tamanoEmpresa: r => ocupado(r) && !!String(r['Categorización Oficial - Tamaño de Empresa'] || '').trim(),
+    cargoActual: ocupado, nivelCargo: ocupado, salario: ocupado, satisfaccion: ocupado, pertinencia: ocupado,
+    personalCargo: ocupado, tiempoPrimerEmpleo: ocupado,
+    tipoEmpresa: ocupadoDe('Dependiente', 'Independiente'),
+    modalidadVinculacion: DEPENDIENTE, tiempoCargoActual: DEPENDIENTE, ascenso: DEPENDIENTE,
+    actividadIndependiente: ocupadoDe('Independiente'),
+    emprendimientoFormalizacion: PROPIETARIO, emprendimientoRelacionado: PROPIETARIO,
+    practicasNID: r => ocupado(r) && DataLoader.isNID(r[Calculations.cols.carrera]),
+    razonNoTrabaja: r => !laboral(r).esPEA,
+    tiempoDesempleo: buscaEmpleo, trabajadoAnteriormente: buscaEmpleo, apoyoUniversidad: buscaEmpleo,
+    tipoPosgrado: con('posgrado', 'Sí'), tipoInstitucionPosgrado: con('posgrado', 'Sí'),
+    universidadPosgradoTipo: con('posgrado', 'Sí'), universidadPosgradoPais: con('posgrado', 'Sí'),
+    posgradoDeseadoCategoria: con('interesPosgrado', 'Sí')
+  };
+})();
+
+// Preguntas cuyo "No especifica" el informe muestra como una categoría más.
+PivotEngine.conNoEspecifica = ['tiempoPrimerEmpleo', 'razonNoTrabaja'];
+
+PivotEngine.esRespuesta = v => !!v && !/^(no especifica|no precisa|no aplica|no declara|sin dato|trabaja actualmente)/i.test(v);
+
+// { rows: filas con respuesta válida, n, sin: a quienes se preguntó y no contestaron }
+PivotEngine.conteo = function (fieldId, data) {
+  const field = this.getFieldById(fieldId);
+  const base = (data || []).filter(this.bases[fieldId] || (() => true));
+  const todas = this.conNoEspecifica.includes(fieldId);
+  const rows = base.filter(r => todas || this.esRespuesta(field.getValue(r)));
+  // El informe (diap. 13) cuenta el "no especifica" del primer empleo sobre los ocupados: 3,009 - 1,440.
+  const sin = fieldId === 'primerEmpleo'
+    ? Math.max(0, (data || []).filter(r => Calculations.esOcupado(r)).length - rows.length)
+    : base.length - rows.length;
+  return { rows, n: rows.length, sin };
+};
+
+// El informe (diap. 19) publica "No" sobre el total encuestado y "Sí" como su complemento (79% / 21%).
+PivotEngine.posgradoInforme = function (data) {
+  const field = this.getFieldById('posgrado');
+  const total = (data || []).length;
+  const contar = valor => (data || []).filter(r => field.getValue(r) === valor).length;
+  const no = total ? Math.round((contar('No') / total) * 100) : 0;
+  return { total, sin: contar('No especifica'), si: contar('Sí'), pct: { 'No': no, 'Sí': total ? 100 - no : 0 } };
+};
+
+// [[categoría, cantidad]] de mayor a menor, solo respuestas válidas.
+PivotEngine.distribucion = function (fieldId, data) {
+  const field = this.getFieldById(fieldId);
+  const counts = {};
+  this.conteo(fieldId, data).rows.forEach(r => { const v = field.getValue(r); counts[v] = (counts[v] || 0) + 1; });
+  return Object.entries(counts).sort((a, b) => (a[0] === 'No especifica') - (b[0] === 'No especifica') || b[1] - a[1]);
+};
+
 window.PivotEngine = PivotEngine;

@@ -59,17 +59,17 @@ export async function loadPreguntasAbiertasPage(container, data) {
   let currentRazonChartMode = 'categoria'; // 'categoria' | 'escala'
 
   // Datos fijos complementarios
-  const satisfaccionData = Calculations.getDistribucionSatisfaccion(data);
+  const satisfaccionData = Calculations.getDistribucionSatisfaccion(PivotEngine.conteo('satisfaccion', data).rows);
   const iniciativasData = Calculations.getIniciativasAlumni(data);
-  const apoyoData = Calculations.getApoyoDesempleadosList(data);
+  const apoyoData = Calculations.getApoyoDesempleadosList(data.filter(PivotEngine.bases.apoyoUniversidad));
   const posgrados = Calculations.getPosgradosInteres(data);
   const topPosgrados = Calculations.countFullPhrases(posgrados, 15);
 
   // Función principal de renderizado reactivo
   function render() {
     const totalGlobal = data.length;
-    const totalOcupados = Calculations.getRespuestasTrabajadores(data).length;
-    const totalNoOcupados = Calculations.getRespuestasDesempleados(data).length;
+    const totalOcupados = Calculations.getNPSMetricasDetalladas(data, 'trabajadores').total;
+    const totalNoOcupados = Calculations.getNPSMetricasDetalladas(data, 'desempleados').total;
 
     const metricas = Calculations.getNPSMetricasDetalladas(data, currentSegment);
 
@@ -82,6 +82,16 @@ export async function loadPreguntasAbiertasPage(container, data) {
       }));
 
     const aniosNPS = Calculations.getNPSPorAnio(data, currentSegment);
+
+    const referenciales = Calculations.getNPSPorCarrera(data, currentSegment)
+      .filter(c => c.carrera.toUpperCase().includes('MARKETING'))
+      .map(c => ({ ...c, nombreDisplay: `${formatCarrera(c.carrera)}*`, nivel: 'referencial' }));
+    const filaTotal = {
+      nombreDisplay: 'TOTAL INSTITUCIONAL', total: metricas.total, nps: metricas.nps,
+      promotores: metricas.promotores, neutrales: metricas.neutrales, detractores: metricas.detractores,
+      promotoresCount: metricas.promotoresCount, neutralesCount: metricas.neutralesCount, detractoresCount: metricas.detractoresCount,
+      nivel: metricas.nps >= 50 ? 'excelente' : metricas.nps >= 0 ? 'favorable' : 'critico', esTotal: true
+    };
 
     const todosComentarios = metricas.comentarios
       .filter(c => !c.carrera.toUpperCase().includes('MARKETING'))
@@ -195,7 +205,7 @@ export async function loadPreguntasAbiertasPage(container, data) {
         <div class="exec-kpis-container" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 24px;">
           <div class="exec-kpi-box kpi-tint-wiener">
             <div class="exec-kpi-title">NPS Score (${currentSegment.toUpperCase()})</div>
-            <div class="exec-kpi-number">${metricas.nps >= 0 ? '+' : ''}${Math.round(metricas.nps)}</div>
+            <div class="exec-kpi-number">${metricas.nps >= 0 ? '+' : ''}${metricas.nps.toFixed(1)}</div>
             <div class="exec-kpi-desc">${metricas.total.toLocaleString()} opiniones válidas</div>
           </div>
 
@@ -234,7 +244,7 @@ export async function loadPreguntasAbiertasPage(container, data) {
             <div class="exec-panel-title">
               <i class="fas fa-balance-scale" style="color: #07C8CC; margin-right: 8px;"></i> Comparativa de NPS por Grupo
             </div>
-            <p class="exec-section-desc" style="margin: 0 20px 10px 20px;">Ocupados (${npsOcup.nps >= 0 ? '+' : ''}${Math.round(npsOcup.nps)}) vs En Búsqueda (${npsDes.nps >= 0 ? '+' : ''}${Math.round(npsDes.nps)}) vs Global (${npsGlob.nps >= 0 ? '+' : ''}${Math.round(npsGlob.nps)})</p>
+            <p class="exec-section-desc" style="margin: 0 20px 10px 20px;">Ocupados (${npsOcup.nps >= 0 ? '+' : ''}${Math.round(npsOcup.nps)}) vs En Búsqueda (${npsDes.nps >= 0 ? '+' : ''}${Math.round(npsDes.nps)}) vs Global (${npsGlob.nps >= 0 ? '+' : ''}${npsGlob.nps.toFixed(1)})</p>
             <div class="exec-chart-canvas-wrap" style="height: 300px;">
               <canvas id="chart-nps-comparativo"></canvas>
             </div>
@@ -287,22 +297,24 @@ export async function loadPreguntasAbiertasPage(container, data) {
                 </tr>
               </thead>
               <tbody>
-                ${(currentTableTab === 'carreras' ? carrerasNPS : aniosNPS).map((row, idx) => {
+                ${(currentTableTab === 'carreras' ? [...carrerasNPS, ...referenciales, filaTotal] : aniosNPS).map((row, idx) => {
                   const nombre = currentTableTab === 'carreras' ? row.nombreDisplay : row.anio;
                   let badge = '<span class="badge badge-semaforo-verde" style="display: inline-block; padding: 3px 10px; border-radius: 6px; font-weight: 700; font-size: 11px;"><i class="fas fa-circle" style="font-size: 7px; margin-right: 4px;"></i>Excelente</span>';
                   if (row.nivel === 'critico') badge = '<span class="badge badge-semaforo-rojo" style="display: inline-block; padding: 3px 10px; border-radius: 6px; font-weight: 700; font-size: 11px;"><i class="fas fa-circle" style="font-size: 7px; margin-right: 4px;"></i>Crítico</span>';
                   else if (row.nivel === 'favorable') badge = '<span class="badge badge-semaforo-amarillo" style="display: inline-block; padding: 3px 10px; border-radius: 6px; font-weight: 700; font-size: 11px;"><i class="fas fa-circle" style="font-size: 7px; margin-right: 4px;"></i>Favorable</span>';
 
+                  if (row.nivel === 'referencial') badge = 'Referencial';
+                  const decimales = row.esTotal ? 1 : 0;
                   return `
                     <tr>
-                      <td class="text-muted font-bold">${idx + 1}</td>
+                      <td class="text-muted font-bold">${row.esTotal ? '' : idx + 1}</td>
                       <td style="font-weight: 600; color: #0a1b44;">${nombre}</td>
                       <td class="text-center text-muted font-bold">${row.total.toLocaleString()}</td>
-                      <td class="text-center font-bold" style="color: #07C8CC;">${Math.round(row.promotores)}% <span style="font-size: 11px; color: #94a3b8; font-weight: 400;">(${row.promotoresCount})</span></td>
-                      <td class="text-center font-bold" style="color: #64748b;">${Math.round(row.neutrales)}% <span style="font-size: 11px; color: #94a3b8; font-weight: 400;">(${row.neutralesCount})</span></td>
-                      <td class="text-center font-bold" style="color: #F08568;">${Math.round(row.detractores)}% <span style="font-size: 11px; color: #94a3b8; font-weight: 400;">(${row.detractoresCount})</span></td>
+                      <td class="text-center font-bold" style="color: #07C8CC;">${row.promotores.toFixed(decimales)}% <span style="font-size: 11px; color: #94a3b8; font-weight: 400;">(${row.promotoresCount})</span></td>
+                      <td class="text-center font-bold" style="color: #64748b;">${row.neutrales.toFixed(decimales)}% <span style="font-size: 11px; color: #94a3b8; font-weight: 400;">(${row.neutralesCount})</span></td>
+                      <td class="text-center font-bold" style="color: #F08568;">${row.detractores.toFixed(decimales)}% <span style="font-size: 11px; color: #94a3b8; font-weight: 400;">(${row.detractoresCount})</span></td>
                       <td class="text-center font-bold" style="font-size: 14px; color: ${row.nps >= 50 ? '#07C8CC' : (row.nps >= 0 ? '#368BA1' : '#F08568')};">
-                        ${row.nps >= 0 ? '+' : ''}${Math.round(row.nps)}
+                        ${row.nps >= 0 ? '+' : ''}${row.nps.toFixed(decimales)}
                       </td>
                       <td class="text-center">${badge}</td>
                     </tr>
@@ -725,6 +737,19 @@ export async function loadPreguntasAbiertasPage(container, data) {
           }
         }
       );
+
+      const enAlcance = currentSegment === 'trabajadores' ? totalOcupados : currentSegment === 'desempleados' ? totalNoOcupados : totalGlobal;
+      const conRazon = metricas.comentarios.filter(c => c.razonCategorizada).length;
+      Charts.nota('chart-razon-nps-categorizada', conRazon, enAlcance - conRazon);
+      Charts.nota('chart-nps-distribucion', metricas.total, enAlcance - metricas.total);
+      Charts.nota('chart-nps-comparativo', npsGlob.total, totalGlobal - npsGlob.total);
+      Charts.nota('chart-ranking-nps-carreras', metricas.total, enAlcance - metricas.total);
+      Charts.notaDe('chart-satisfaccion-nps', 'satisfaccion', data);
+      const buscan = data.filter(PivotEngine.bases.apoyoUniversidad);
+      const conApoyo = buscan.filter(d => Calculations.getApoyoDesempleadosList([d]).length).length;
+      Charts.nota('chart-apoyo-nps', conApoyo, buscan.length - conApoyo);
+      const conIniciativa = data.filter(d => Calculations.getIniciativasAlumni([d]).length).length;
+      Charts.nota('chart-iniciativas-alumni', conIniciativa, data.length - conIniciativa);
 
       // 1. Distribución NPS con barra vertical — misma paleta que el gráfico de Razones
       // (Verde Promotores, Amarillo Neutros, Gris Detractores)

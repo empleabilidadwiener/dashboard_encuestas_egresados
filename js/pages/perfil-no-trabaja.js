@@ -9,7 +9,7 @@ let perfilNoTrabajaState = { grupo: 'pea' };
 // --- Funciones puras (sin DOM), exportadas al final para tests/test-perfil-no-trabaja.js ---
 
 // Segmenta a los egresados que NO están ocupados, según la misma clasificación oficial
-// (Calculations.classifyLaborStatus) que usa el KPI "Nivel de Empleabilidad" en todo el
+// (Calculations.classifyLaborStatus) que usa el KPI "Nivel de ocupación sobre la PEA" en todo el
 // dashboard: PEA (No Ocupada) = busca empleo activamente; No PEA = no lo busca (inactivo).
 function segmentarNoTrabaja(data) {
   const peaNoOcupados = [];
@@ -25,12 +25,12 @@ function segmentarNoTrabaja(data) {
 // Motivo principal: agrupa por el 'label' de classifyLaborStatus (misma fuente oficial),
 // contado por frecuencia dentro del segmento recibido.
 function getMotivoDist(dataset) {
+  const field = PivotEngine.getFieldById('razonNoTrabaja');
   const counts = {};
-  dataset.forEach(d => {
-    const info = Calculations.classifyLaborStatus(d);
-    counts[info.label] = (counts[info.label] || 0) + 1;
-  });
-  return Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([label, count]) => ({ label, count }));
+  dataset.forEach(d => { const v = field.getValue(d); counts[v] = (counts[v] || 0) + 1; });
+  return Object.entries(counts)
+    .sort((a, b) => (a[0] === 'No especifica') - (b[0] === 'No especifica') || b[1] - a[1])
+    .map(([label, count]) => ({ label, count }));
 }
 
 const ORDEN_TIEMPO_DESEMPLEO = ['De 1 a 3 meses', 'De 3 a 6 meses', 'De 6 a 12 meses', 'Más de 12 meses'];
@@ -181,7 +181,7 @@ export async function loadPerfilNoTrabajaPage(container, data) {
 
       <!-- Pie Metodológico -->
       <div class="exec-footer-notes">
-        <p><strong>PEA (No Ocupada):</strong> Egresados que no trabajan pero buscan empleo activamente (incluye quienes postulan/se preparan para SERUMS). Es la misma clasificación oficial OIT/INEI que usa el KPI "Nivel de Empleabilidad" en todo el dashboard.</p>
+        <p><strong>PEA (No Ocupada):</strong> Egresados que no trabajan pero buscan empleo activamente (incluye quienes postulan/se preparan para SERUMS). Es la misma clasificación oficial OIT/INEI que usa el KPI "Nivel de ocupación sobre la PEA" en todo el dashboard.</p>
         <p><strong>No PEA:</strong> Egresados que no trabajan y no buscan empleo actualmente (motivos personales/familiares, trámite de título/tesis, estudios de posgrado u otra carrera, etc.).</p>
         <p><strong>Tiempo en Situación de Desempleo:</strong> Se le pregunta a todos los egresados que no trabajan, independientemente del motivo declarado (no es exclusiva de quienes buscan empleo activamente).</p>
         <p><strong>NPS:</strong> Escala 0–10, Promotor = 9–10, Detractor = 0–6. Score = % Promotores − % Detractores.</p>
@@ -223,6 +223,12 @@ function renderPerfilCharts(peaNoOcupados, noPea) {
       : `${dataset.length.toLocaleString()} egresados que no buscan empleo actualmente`;
   }
 
+  const nota = (id, n) => Charts.nota(id, n, dataset.length - n);
+  nota('chart-perfil-motivo', dataset.length - (getMotivoDist(dataset).find(m => m.label === 'No especifica')?.count || 0));
+  nota('chart-perfil-tiempo-desempleo', getTiempoDesempleoDist(dataset).total);
+  nota('chart-perfil-trabajo-previo', getTrabajoPrevioDist(dataset).total);
+  nota('chart-perfil-apoyo', dataset.filter(d => Calculations.getApoyoDesempleadosList([d]).length).length);
+  nota('chart-perfil-nps', getNpsDist(dataset).scores.length);
   renderMotivoChart(dataset);
   renderTiempoDesempleoChart(dataset);
   renderTrabajoPrevioChart(dataset);

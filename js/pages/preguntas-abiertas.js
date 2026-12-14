@@ -164,7 +164,7 @@ export async function loadPreguntasAbiertasPage(container, data) {
       );
     }
 
-    // NPS por grupo (Ocupados vs En Búsqueda vs Global)
+    // NPS por grupo (Trabajan vs No trabajan vs Global)
     const npsOcup = Calculations.getNPSMetricasDetalladas(data, 'trabajadores');
     const npsDes = Calculations.getNPSMetricasDetalladas(data, 'desempleados');
     const npsGlob = Calculations.getNPSMetricasDetalladas(data, 'global');
@@ -192,10 +192,10 @@ export async function loadPreguntasAbiertasPage(container, data) {
                 <i class="fas fa-globe" style="margin-right: 6px;"></i>Global Institucional (${totalGlobal.toLocaleString()})
               </button>
               <button class="btn btn-sm ${currentSegment === 'trabajadores' ? 'btn-primary' : 'btn-outline-primary'}" id="btn-seg-trabajadores" style="font-weight: 600; border-radius: 8px; ${currentSegment === 'trabajadores' ? 'background: #07C8CC; border-color: #07C8CC; color: #0a1b44;' : 'color: #0a1b44; border-color: #cbd5e1;'}">
-                <i class="fas fa-briefcase" style="margin-right: 6px;"></i>Ocupados — Preg. 13 (${totalOcupados.toLocaleString()})
+                <i class="fas fa-briefcase" style="margin-right: 6px;"></i>Trabajan — Preg. 13 (${totalOcupados.toLocaleString()})
               </button>
               <button class="btn btn-sm ${currentSegment === 'desempleados' ? 'btn-primary' : 'btn-outline-primary'}" id="btn-seg-desempleados" style="font-weight: 600; border-radius: 8px; ${currentSegment === 'desempleados' ? 'background: #07C8CC; border-color: #07C8CC; color: #0a1b44;' : 'color: #0a1b44; border-color: #cbd5e1;'}">
-                <i class="fas fa-search" style="margin-right: 6px;"></i>En Búsqueda — Preg. 6 (${totalNoOcupados.toLocaleString()})
+                <i class="fas fa-search" style="margin-right: 6px;"></i>No trabajan — Preg. 6 (${totalNoOcupados.toLocaleString()})
               </button>
             </div>
           </div>
@@ -244,7 +244,7 @@ export async function loadPreguntasAbiertasPage(container, data) {
             <div class="exec-panel-title">
               <i class="fas fa-balance-scale" style="color: #07C8CC; margin-right: 8px;"></i> Comparativa de NPS por Grupo
             </div>
-            <p class="exec-section-desc" style="margin: 0 20px 10px 20px;">Ocupados (${npsOcup.nps >= 0 ? '+' : ''}${Math.round(npsOcup.nps)}) vs En Búsqueda (${npsDes.nps >= 0 ? '+' : ''}${Math.round(npsDes.nps)}) vs Global (${npsGlob.nps >= 0 ? '+' : ''}${npsGlob.nps.toFixed(1)})</p>
+            <p class="exec-section-desc" style="margin: 0 20px 10px 20px;">Trabajan (${npsOcup.nps >= 0 ? '+' : ''}${Math.round(npsOcup.nps)}) vs No trabajan (${npsDes.nps >= 0 ? '+' : ''}${Math.round(npsDes.nps)}) vs Global (${npsGlob.nps >= 0 ? '+' : ''}${npsGlob.nps.toFixed(1)})</p>
             <div class="exec-chart-canvas-wrap" style="height: 300px;">
               <canvas id="chart-nps-comparativo"></canvas>
             </div>
@@ -779,7 +779,7 @@ export async function loadPreguntasAbiertasPage(container, data) {
 
       // 2. Comparativo de NPS por Grupo con barra sólida uniforme #07C8CC
       Charts.createBarChart('chart-nps-comparativo',
-        ['Ocupados (Preg. 13)', 'Global Institucional', 'En Búsqueda (Preg. 6)'],
+        ['Trabajan (Preg. 13)', 'Global Institucional', 'No trabajan (Preg. 6)'],
         [
           {
             label: 'NPS Score Neto',

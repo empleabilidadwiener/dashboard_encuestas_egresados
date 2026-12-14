@@ -36,7 +36,7 @@ export async function loadMargenErrorPage(container, data) {
   };
 
   const trazabilidad = Calculations.getTrazabilidadPEAPorCarrera(data, universo);
-  const totalMeta = trazabilidad?.totales?.totalMetaMuestral || 3742;
+  const totalMeta = trazabilidad?.totales?.totalMetaMuestral || 0;
   const coberturaPct = totalMeta > 0 ? Math.round((global.n / totalMeta) * 100) : 0;
 
   container.innerHTML = `

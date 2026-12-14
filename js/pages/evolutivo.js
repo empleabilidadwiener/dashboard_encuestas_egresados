@@ -408,6 +408,21 @@ export async function loadEvolutivoPage(container, data, dataActuales) {
         </div>
       </div>
 
+      <div class="exec-panel" style="margin-bottom: 24px;">
+        <div class="exec-panel-title">Tasa de ocupación (sobre la PEA) por programa académico, en puntos porcentuales</div>
+        <div class="table-container" style="overflow-x: auto; padding: 6px 12px 12px 12px;">
+          <table class="data-table" style="min-width: 520px; width: 100%;">
+            <thead><tr><th class="text-left">Programa académico</th><th class="text-center">2025</th><th class="text-center">2026</th><th class="text-center">Variación</th></tr></thead>
+            <tbody>
+              ${carreraRows.map(r => {
+                const antes = Math.round(r.mOld.tasaOcupacion), ahora = Math.round(r.mNew.tasaOcupacion), dif = ahora - antes;
+                return `<tr><td>${r.carrera}</td><td class="text-center">${antes}%</td><td class="text-center font-bold">${ahora}%</td><td class="text-center font-bold" style="color: ${dif > 0 ? '#166534' : dif < 0 ? '#b45309' : '#64748b'};">${formatSign(dif)}${dif} pp</td></tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- COMPARATIVA POR COHORTE (AÑO DE EGRESO) -->
       <div class="exec-section-header" style="margin-top: 24px; margin-bottom: 4px;">
         <i class="fas fa-users" style="color: #07C8CC; margin-right: 8px;"></i>

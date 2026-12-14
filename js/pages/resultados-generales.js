@@ -732,9 +732,6 @@ function renderGeneralChart(canvasId, question, data) {
         : getDefaultCategoricalColors(sorted.labels.length));
 
     const displayLabels = sorted.labels.map(l => window.toTitleCase ? window.toTitleCase(l) : l);
-    const informe = question.id === 'posgrado' ? PivotEngine.posgradoInforme(data) : null;
-    if (informe) Charts.nota(canvasId, informe.total, informe.sin, 'no especifica');
-
     if (question.chartType === 'doughnut') {
       Charts.createDoughnutChart(canvasId, displayLabels, sorted.values, {
         colors: colors,
@@ -746,7 +743,7 @@ function renderGeneralChart(canvasId, question, data) {
             display: true,
             color: '#0a1b44',
             font: { family: "'Inter', sans-serif", size: 11, weight: '700' },
-            formatter: (v, dataset, i) => informe ? `${informe.pct[sorted.labels[i]]}%` : pctLabel(v, total)
+            formatter: (v) => pctLabel(v, total)
           }
         }
       });
@@ -915,7 +912,11 @@ function renderCrossTabChart(canvasId, question, data, crossFieldId) {
       });
 
       // 3. Formato Title Case para nombres de carrera
-      const displayCarreras = validCarreras.map(c => `${window.toTitleCase ? window.toTitleCase(c) : c} (n=${nDe(c)})`);
+      // Diaps. 10 y 11: cada carrera lleva el total de sus dos categorías favorables, sacado de los conteos.
+      const favorables = { pertinencia: ['Totalmente relacionada', 'Parcialmente relacionada'], satisfaccion: ['Muy satisfecho', 'Satisfecho'] }[question.id];
+      const redondear = favorables ? v => Charts.redondeoPar(v) : v => Math.round(v);
+      const totalFavorable = c => Charts.redondeoPar(favorables.reduce((s, r) => s + (crossData.countsMatrix[r]?.[c] || 0), 0) * 100 / nDe(c));
+      const displayCarreras = validCarreras.map(c => `${window.toTitleCase ? window.toTitleCase(c) : c} (n=${nDe(c)}${favorables ? ` · total ${totalFavorable(c)}%` : ''})`);
 
       // 4. Datasets apilados al 100% con orden mayor izquierda, menor derecha
       const datasets = sortedCategories.map((resp, i) => {
@@ -926,13 +927,14 @@ function renderCrossTabChart(canvasId, question, data, crossFieldId) {
           borderColor: col === '#D1D5DB' ? '#9CA3AF' : 'transparent',
           borderWidth: col === '#D1D5DB' ? 1 : 0,
           data: validCarreras.map(carrera => {
-            const val = crossData.matrix[resp] && crossData.matrix[resp][carrera];
-            return val != null ? Math.round(val) : 0;
+            const cuenta = crossData.countsMatrix[resp]?.[carrera] || 0;
+            return nDe(carrera) ? redondear(cuenta * 100 / nDe(carrera)) : 0;
           })
         };
       });
 
       Charts.createHorizontalStackedBarChart(canvasId, displayCarreras, datasets, {
+        sinAjuste: true,
         colors: customColors,
         scales: { x: { display: false } },
         layout: { padding: { right: 38 } },

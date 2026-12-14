@@ -96,7 +96,7 @@ function renderDynamicKPIs(data, trazabilidadParam) {
 
     // Fallback si KPICatalog no está disponible
     const defaultTotal = data ? data.length : 3592;
-    const meta = traza?.totales?.totalMetaMuestral || 3742;
+    const meta = traza?.totales?.totalMetaMuestral || 0;
     const defaultAvance = meta > 0 ? Math.round((defaultTotal / meta) * 100) : 100;
     const defaultTitles = ['Encuestas válidas', 'Avance Meta Muestral', 'Nivel de ocupación sobre la PEA', 'Pertinencia laboral', 'Satisfacción laboral', 'NPS Institucional'];
     const defaultValues = [defaultTotal.toLocaleString(), `${defaultAvance}%`, '95.5%', '91%', '88%', '+40'];
@@ -196,13 +196,14 @@ export async function loadResumenPage(container, data, filters = {}) {
     const a = (d[Calculations?.cols?.ascenso] || '').toLowerCase();
     return a.includes('sí') || a.includes('si');
   }).length;
-  const pctAscensos = ascValidos.length > 0 ? (ascSi / ascValidos.length) * 100 : 0;
-  const countAscensos = ascSi;
   const totalAscensos = ascValidos.length;
+  const pctAscensos = totalAscensos > 0 ? (ascSi / totalAscensos) * 100 : 0;
+  const countAscensos = ascSi;
 
   const campoNivel = PivotEngine.getFieldById('nivelCargo');
   const JEFATURA = ['CEO / Fundador', 'Dirección / Gerencia', 'Jefe / Supervisor / Coordinador'];
-  const pctJefatura = totalTrabajando ? (trabajadores.filter(d => JEFATURA.includes(campoNivel.getValue(d))).length / totalTrabajando) * 100 : 0;
+  const conNivel = PivotEngine.conteo('nivelCargo', data);
+  const pctJefatura = conNivel.n ? (conNivel.rows.filter(d => JEFATURA.includes(campoNivel.getValue(d))).length / conNivel.n) * 100 : 0;
 
   // Obtener opciones de filtros para los selectores integrados
   const facultades = DataLoader?.getFacultades ? DataLoader.getFacultades() : ['Ciencias de la Salud', 'Derecho y Ciencia Política', 'Negocios', 'Ingeniería'];

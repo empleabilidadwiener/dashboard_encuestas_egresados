@@ -305,7 +305,7 @@ export async function loadEmpleabilidadPage(container, data) {
       .slice()
       .sort((a, b) => b.tasaPertinenciaAlta - a.tasaPertinenciaAlta)
       .map((r, index) => {
-        const pctAlta = r.tasaPertinenciaAlta;
+        const pctAlta = Charts.redondeoPar(r.tasaPertinenciaAlta);
         const pctTotal = r.tasaPertinencia;
         let semaforoColor = '#88E788';
         let semaforoText = `🟢 Alta (${Math.round(pctAlta)}%)`;

@@ -35,7 +35,7 @@ export async function loadMetodologiaPage(container, data) {
   const pctNoPEA = data.length > 0 ? (noPEA / data.length) * 100 : 0;
 
   const trazabilidad = Calculations?.getTrazabilidadPEAPorCarrera ? Calculations.getTrazabilidadPEAPorCarrera(data) : null;
-  const totalMeta = trazabilidad?.totales?.totalMetaMuestral || 3742;
+  const totalMeta = trazabilidad?.totales?.totalMetaMuestral || 0;
   const totalUniverso = (window.DataLoader?.getUniverso()?.length || 0);
   const pctCobertura = totalMeta > 0 ? ((data.length / totalMeta) * 100).toFixed(1) : '0';
 

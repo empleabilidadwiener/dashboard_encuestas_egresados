@@ -116,34 +116,9 @@ const Calculations = {
     'MEDICINA HUMANA': 2022
   },
 
-  // Metas muestrales oficiales (Muestra ±5% por carrera, Total = 3,463)
-  metasMuestrales: {
-    'FARMACIA Y BIOQUÍMICA': 311,
-    'ENFERMERÍA': 299,
-    'ODONTOLOGÍA': 289,
-    'TECNOLOGÍA MÉDICA EN TERAPIA FÍSICA Y REHABILITACIÓN': 275,
-    'TECNOLOGÍA MÉDICA EN LABORATORIO CLÍNICO Y ANATOMÍA PATOLÓGICA': 254,
-    'DERECHO Y CIENCIA POLÍTICA': 251,
-    'PSICOLOGÍA': 248,
-    'OBSTETRICIA': 216,
-    'CONTABILIDAD Y AUDITORÍA': 204,
-    'ADMINISTRACIÓN Y DIRECCIÓN DE EMPRESAS': 194,
-    'MEDICINA HUMANA': 188,
-    'NUTRICIÓN Y DIETÉTICA': 179,
-    'INGENIERÍA DE SISTEMAS E INFORMÁTICA': 161,
-    'ADMINISTRACIÓN Y NEGOCIOS INTERNACIONALES': 157,
-    'INGENIERÍA INDUSTRIAL Y DE GESTIÓN EMPRESARIAL': 134,
-    'ADMINISTRACIÓN EN TURISMO Y HOTELERÍA': 98,
-    'ADMINISTRACIÓN Y MARKETING': 5
-  },
-
   getMetaMuestral(carrera, N = 0) {
     if (N > 0) {
       return Math.ceil((N * 1.96 * 1.96 * 0.25) / (0.0025 * (N - 1) + 1.96 * 1.96 * 0.25));
-    }
-    const key = (carrera || '').replace(/_x0000_/g, '').replace(/\u0000/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
-    if (Calculations.metasMuestrales[key]) {
-      return Calculations.metasMuestrales[key];
     }
     return 0;
   },
@@ -529,7 +504,7 @@ const Calculations = {
               sentimiento: this._sentimientoNPS(d[colTrabSegmento], s),
               carrera: c,
               anio: a,
-              grupo: 'Ocupado'
+              grupo: 'Trabaja'
             });
           }
         }
@@ -549,7 +524,7 @@ const Calculations = {
               sentimiento: this._sentimientoNPS(d[colDesSegmento], s),
               carrera: c,
               anio: a,
-              grupo: 'En búsqueda'
+              grupo: 'No trabaja'
             });
           }
         }
@@ -1016,9 +991,6 @@ const Calculations = {
     const dataEnc = data || [];
     const dataUni = universo || DataLoader.getUniverso() || [];
 
-    // Metas muestrales oficiales (Muestra ±5% por carrera, Total = 3,463)
-    const metasMuestrales = this.metasMuestrales;
-
     // Mapear universo por carrera
     const claveCarrera = s => String(s || '').replace(/_x0000_/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
     const uniPorCarrera = {};
@@ -1081,7 +1053,7 @@ const Calculations = {
     const listaCarreras = Object.values(carrerasMap).map(item => {
       const n = item.totalMuestra;
       const N = uniPorCarrera[claveCarrera(item.carrera)] || 0;
-      const meta = this.getMetaMuestral(item.carrera, N) || Math.round(n * 1.16);
+      const meta = this.getMetaMuestral(item.carrera, N);
 
       const ocupadosTotalPEA = item.trabajando + item.emprendedores + item.iniciandoNegocio + item.serumsActivo;
       const desocupadosPEA = item.buscanActivamente + item.postulandoSerums;
@@ -1441,7 +1413,7 @@ const Calculations = {
   // Margen de Error con corrección por población finita (Cochran), bajo el supuesto de máxima
   // varianza (p=q=0.50 por defecto) — el margen "institucional" u objetivo de la muestra, que no
   // depende de ninguna pregunta/proporción específica de la encuesta. Misma fórmula que ya usa
-  // getMetaMuestral() para calcular el TAMAÑO de muestra objetivo (3,463), aplicada aquí en
+  // getMetaMuestral() para calcular el TAMAÑO de muestra objetivo, aplicada aquí en
   // sentido inverso: dado el n efectivamente alcanzado y el universo N, ¿cuál es el margen de
   // error resultante? Devuelve 0 si los datos no son válidos (n<=0, N<=n, etc.).
   margenErrorFinito(n, N, p = 0.5) {
@@ -1860,8 +1832,8 @@ const Calculations = {
       const p = (d[this.cols.posgrado] || '').trim().toLowerCase();
       return p === 'sí' || p === 'si';
     }).length;
-    const posgValidos = totalMuestra;
-    const pctPosgrado = PivotEngine.posgradoInforme(data).pct['Sí'];
+    const posgValidos = PivotEngine.conteo('posgrado', data).n;
+    const pctPosgrado = posgValidos > 0 ? ((posgSi / posgValidos) * 100) : 0;
 
     // 10. Interés en posgrado Wiener (55.3%)
     const colInteres = this.cols.interesPosgrado || '6. ¿Tienes interés en llevar un posgrado en la UNW a corto plazo?';

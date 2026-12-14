@@ -20,8 +20,8 @@ export async function loadFormacionContinuaPage(container, data) {
 
   const posgradoDist = countDistinct('posgrado');
   const conPosgrado = (posgradoDist.find(([l]) => l === 'Sí') || [null, 0])[1];
-  const informePosgrado = PivotEngine.posgradoInforme(data);
-  const pctConPosgrado = informePosgrado.pct['Sí'];
+  const validosPosgrado = PivotEngine.conteo('posgrado', data).n;
+  const pctConPosgrado = validosPosgrado > 0 ? Math.round((conPosgrado / validosPosgrado) * 100) : 0;
 
   const rawUniversidadPosgrado = data
     .map(d => String(d[Calculations.cols.universidadPosgrado] || '').trim())
@@ -85,7 +85,7 @@ export async function loadFormacionContinuaPage(container, data) {
         <div class="exec-kpi-box kpi-tint-white">
           <div class="exec-kpi-title">Con Estudios de Posgrado</div>
           <div class="exec-kpi-number">${pctConPosgrado}%</div>
-          <div class="exec-kpi-desc">${conPosgrado.toLocaleString()} de ${informePosgrado.total.toLocaleString()} egresados</div>
+          <div class="exec-kpi-desc">${conPosgrado.toLocaleString()} de ${validosPosgrado.toLocaleString()} egresados</div>
         </div>
         <div class="exec-kpi-box kpi-tint-green">
           <div class="exec-kpi-title">Continúan Posgrado en la UNW</div>
@@ -244,10 +244,9 @@ export async function loadFormacionContinuaPage(container, data) {
     const totalPosgrado = sumDist(posgradoDist);
     Charts.createDoughnutChart('chart-posgrado-si-no',
       posgradoDist.map(([l]) => l), posgradoDist.map(([, c]) => c),
-      { colors: ['#07C8CC', '#D1D5DB', '#DCB17C'], legendPosition: 'bottom', plugins: { datalabels: { ...donutPct(totalPosgrado),
-        formatter: (v, dataset, i) => `${informePosgrado.pct[posgradoDist[i]?.[0]] ?? ''}%` } } }
+      { colors: ['#07C8CC', '#D1D5DB', '#DCB17C'], legendPosition: 'bottom', plugins: { datalabels: donutPct(totalPosgrado) } }
     );
-    Charts.nota('chart-posgrado-si-no', informePosgrado.total, informePosgrado.sin, 'no especifica');
+    Charts.notaDe('chart-posgrado-si-no', 'posgrado', data);
 
     const totalTipoPosgrado = sumDist(tipoPosgradoDist);
     Charts.createHorizontalBarChart('chart-tipo-posgrado',

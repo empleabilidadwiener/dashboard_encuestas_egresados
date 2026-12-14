@@ -33,7 +33,7 @@ const KPICatalog = {
       calcular: (data, trazabilidad) => {
         const tot = trazabilidad?.totales || {};
         const muestra = tot.totalMuestra || (data ? data.length : 0);
-        const meta = tot.totalMetaMuestral || 3742;
+        const meta = tot.totalMetaMuestral || 0;
         const avance = meta > 0 ? ((muestra / meta) * 100) : 0;
         return {
           valor: `${Math.round(avance)}%`,
@@ -326,8 +326,8 @@ const KPICatalog = {
           const p = (d[Calculations?.cols?.posgrado] || '').trim().toLowerCase();
           return p === 'sí' || p === 'si';
         }).length;
-        const validos = total;
-        const pct = PivotEngine.posgradoInforme(data).pct['Sí'];
+        const validos = PivotEngine.conteo('posgrado', data).n;
+        const pct = validos > 0 ? (conPosgrado / validos) * 100 : 0;
         return {
           valor: `${Math.round(pct)}%`,
           descripcion: `Con estudios de posgrado (${conPosgrado.toLocaleString()} de ${validos.toLocaleString()})`,

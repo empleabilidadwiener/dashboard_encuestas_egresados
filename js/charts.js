@@ -15,6 +15,12 @@ const Charts = {
     });
   },
 
+  // El informe (diaps. 10 y 11) redondea el ,5 al par: 78.5 -> 78.
+  redondeoPar(v) {
+    const r = Math.round(v);
+    return r - v === 0.5 && r % 2 ? r - 1 : r;
+  },
+
   // "n = X · Y sin respuesta" debajo de cada gráfico.
   nota(canvasId, n, sin = 0, etiqueta = 'sin respuesta') {
     const canvas = document.getElementById(canvasId);
@@ -71,7 +77,9 @@ const Charts = {
   truncateAxisLabel(label, maxLen) {
     if (!label) return '';
     const limit = maxLen || (window.innerWidth < 768 ? 20 : (window.innerWidth < 1200 ? 32 : 42));
-    return label.length > limit ? label.slice(0, limit - 1) + '…' : label;
+    // El sufijo "(n=…)" no se recorta: el informe lo muestra en cada programa.
+    const [, nombre, sufijo = ''] = String(label).match(/^(.*?)( \(n=[^)]*\))?$/);
+    return (nombre.length > limit ? nombre.slice(0, limit - 1) + '…' : nombre) + sufijo;
   },
 
   // Formatea un % redondeado, salvo el caso confuso de una categoría CON datos (count > 0) cuyo
@@ -556,7 +564,7 @@ const Charts = {
     this.hideEmpty(canvasId);
 
     // Si es un gráfico de 100% apilado (max: 100), forzamos a que las sumas redondeadas den exactamente 100
-    if (options.scales && options.scales.y && options.scales.y.max === 100) {
+    if (!options.sinAjuste && options.scales && options.scales.y && options.scales.y.max === 100) {
       this._normalize100PercentStackedData(labels, datasets);
     }
 
@@ -633,11 +641,8 @@ const Charts = {
     if (!hasData) { this.showEmpty(canvasId, options.emptyMessage); return null; }
     this.hideEmpty(canvasId);
 
-    // Si es un gráfico de 100% apilado (max: 100), forzamos a que las sumas redondeadas den exactamente 100
-    if (options.scales && options.scales.x && options.scales.x.max === 100) {
-      this._normalize100PercentStackedData(labels, datasets);
-    } else if (!options.scales || !options.scales.x || options.scales.x.max === undefined || options.scales.x.max === 100) {
-      // Por defecto en createHorizontalStackedBarChart el max es 100 (línea 600 aprox)
+    // sinAjuste: cada tramo se redondea por separado, como en el informe (puede sumar 99 o 101).
+    if (!options.sinAjuste && (!options.scales || !options.scales.x || options.scales.x.max === undefined || options.scales.x.max === 100)) {
       this._normalize100PercentStackedData(labels, datasets);
     }
 

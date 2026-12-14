@@ -1017,7 +1017,7 @@ const PivotEngine = {
   PivotEngine.bases = {
     trabaja: r => laboral(r).esPEA,
     condicion: ocupado, modalidad: ocupado, rubro: ocupado, zonaGeografica: ocupado,
-    tamanoEmpresa: r => ocupado(r) && !!String(r['Categorización Oficial - Tamaño de Empresa'] || '').trim(),
+    tamanoEmpresa: ocupado,
     cargoActual: ocupado, nivelCargo: ocupado, salario: ocupado, satisfaccion: ocupado, pertinencia: ocupado,
     personalCargo: ocupado, tiempoPrimerEmpleo: ocupado,
     tipoEmpresa: ocupadoDe('Dependiente', 'Independiente'),
@@ -1044,20 +1044,7 @@ PivotEngine.conteo = function (fieldId, data) {
   const base = (data || []).filter(this.bases[fieldId] || (() => true));
   const todas = this.conNoEspecifica.includes(fieldId);
   const rows = base.filter(r => todas || this.esRespuesta(field.getValue(r)));
-  // El informe (diap. 13) cuenta el "no especifica" del primer empleo sobre los ocupados: 3,009 - 1,440.
-  const sin = fieldId === 'primerEmpleo'
-    ? Math.max(0, (data || []).filter(r => Calculations.esOcupado(r)).length - rows.length)
-    : base.length - rows.length;
-  return { rows, n: rows.length, sin };
-};
-
-// El informe (diap. 19) publica "No" sobre el total encuestado y "Sí" como su complemento (79% / 21%).
-PivotEngine.posgradoInforme = function (data) {
-  const field = this.getFieldById('posgrado');
-  const total = (data || []).length;
-  const contar = valor => (data || []).filter(r => field.getValue(r) === valor).length;
-  const no = total ? Math.round((contar('No') / total) * 100) : 0;
-  return { total, sin: contar('No especifica'), si: contar('Sí'), pct: { 'No': no, 'Sí': total ? 100 - no : 0 } };
+  return { rows, n: rows.length, sin: base.length - rows.length };
 };
 
 // [[categoría, cantidad]] de mayor a menor, solo respuestas válidas.

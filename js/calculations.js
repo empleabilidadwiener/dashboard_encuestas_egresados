@@ -1760,8 +1760,7 @@ const Calculations = {
     }
 
     // 1. Encuestas válidas x registros únicos (100%)
-    const dnis = data.map(d => d['DNI:']).filter(Boolean);
-    const dnisUnicos = new Set(dnis).size;
+    const dnisUnicos = new Set(data.map(d => d['N°']).filter(Boolean)).size;
     const pctValidasUnicos = totalMuestra > 0 ? ((dnisUnicos / totalMuestra) * 100) : 0;
 
     // 2. Trabaja actualmente (81.5% del total)
@@ -1978,10 +1977,17 @@ const Calculations = {
       'persona natural', 'independiente', 'consultorio propio', 'consultorio',
       'consultorio privado', 'consultorio particular'
     ]);
+    // Variantes del mismo empleador escritas de forma genérica (las sedes concretas no se tocan).
+    const alias = {
+      'minsa': 'Ministerio de Salud (MINSA)', 'ministerio de salud': 'Ministerio de Salud (MINSA)', 'ministro de salud': 'Ministerio de Salud (MINSA)',
+      'essalud': 'Seguro Social de Salud (EsSalud)', 'seguro social essalud': 'Seguro Social de Salud (EsSalud)',
+      'wiener': 'Universidad Norbert Wiener', 'norber wiener': 'Universidad Norbert Wiener'
+    };
     const counts = {};
     data.forEach(d => {
-      const raw = String(d[this.cols.empresaLimpia] || '').trim();
+      let raw = String(d[this.cols.empresaLimpia] || '').trim();
       if (!raw || noise.has(raw.toLowerCase())) return;
+      raw = alias[raw.toLowerCase()] || raw;
       counts[raw] = (counts[raw] || 0) + 1;
     });
     return Object.entries(counts)

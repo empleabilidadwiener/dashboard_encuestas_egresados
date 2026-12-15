@@ -21,7 +21,7 @@ esperado('personalCargo', 2970, 39);
 esperado('ascenso', 2265, 48);
 esperado('satisfaccion', 2970, 39);
 esperado('tamanoEmpresa', 2399, 610);
-esperado('primerEmpleo', 1440, 2152);
+esperado('primerEmpleo', 1446, 2146);
 esperado('posgrado', 3562, 30);
 assert(pct('primerEmpleo', 'Sí') === 79, 'primer empleo relacionado: 79%');
 assert(pct('posgrado', 'Sí') === 20, 'estudios de posgrado: 20%');

@@ -934,7 +934,6 @@ function renderCrossTabChart(canvasId, question, data, crossFieldId) {
       });
 
       Charts.createHorizontalStackedBarChart(canvasId, displayCarreras, datasets, {
-        sinAjuste: true,
         colors: customColors,
         scales: { x: { display: false } },
         layout: { padding: { right: 38 } },

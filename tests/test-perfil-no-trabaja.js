@@ -36,8 +36,8 @@ async function main() {
   assert(peaNoOcupados.length + noPea.length === totalNoTrabajaOficial, `PEA No Ocupada + No PEA (${peaNoOcupados.length + noPea.length}) == total con 'Nivel de Empleabilidad Final' != 'Sí' (${totalNoTrabajaOficial})`);
 
   // Ningún egresado debe caer en ambos grupos ni en ninguno (partición exhaustiva y disjunta).
-  const idsPea = new Set(peaNoOcupados.map(d => d['DNI:']));
-  const idsNoPea = new Set(noPea.map(d => d['DNI:']));
+  const idsPea = new Set(peaNoOcupados.map(d => d['N°']));
+  const idsNoPea = new Set(noPea.map(d => d['N°']));
   const interseccion = [...idsPea].filter(id => idsNoPea.has(id));
   assert(interseccion.length === 0, `PEA No Ocupada y No PEA son grupos disjuntos (${interseccion.length} DNI en ambos)`);
 

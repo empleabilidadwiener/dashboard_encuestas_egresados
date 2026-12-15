@@ -1,19 +1,19 @@
 // js/app.js — Router principal (delgado, ~120 líneas)
 // Las páginas están en js/pages/*.js
 
-import { loadRepresentatividadPage } from './pages/representatividad.js?v=20261214_final2';
-import { loadOcupacionPage } from './pages/ocupacion.js?v=20261214_final2';
-import { loadPerfilNoTrabajaPage } from './pages/perfil-no-trabaja.js?v=20261214_final2';
-import { loadEmpleabilidadPage } from './pages/empleabilidad.js?v=20261214_final2';
-import { loadMetodologiaPage } from './pages/metodologia.js?v=20261214_final2';
-import { loadMargenErrorPage } from './pages/margen-error.js?v=20261214_final2';
-import { loadPreguntasAbiertasPage } from './pages/preguntas-abiertas.js?v=20261214_final2';
-import { loadEvolutivoPage } from './pages/evolutivo.js?v=20261214_final2';
-import { loadVisorDatosPage } from './pages/visor-datos.js?v=20261214_final2';
-import { loadEmprendimientosPage } from './pages/emprendimientos.js?v=20261214_final2';
-import { loadResumenPage } from './pages/resumen.js?v=20261214_final2';
-import { loadResultadosGeneralesPage } from './pages/resultados-generales.js?v=20261214_final2';
-import { loadFormacionContinuaPage } from './pages/formacion-continua.js?v=20261214_final2';
+import { loadRepresentatividadPage } from './pages/representatividad.js?v=20261215_informe';
+import { loadOcupacionPage } from './pages/ocupacion.js?v=20261215_informe';
+import { loadPerfilNoTrabajaPage } from './pages/perfil-no-trabaja.js?v=20261215_informe';
+import { loadEmpleabilidadPage } from './pages/empleabilidad.js?v=20261215_informe';
+import { loadMetodologiaPage } from './pages/metodologia.js?v=20261215_informe';
+import { loadMargenErrorPage } from './pages/margen-error.js?v=20261215_informe';
+import { loadPreguntasAbiertasPage } from './pages/preguntas-abiertas.js?v=20261215_informe';
+import { loadEvolutivoPage } from './pages/evolutivo.js?v=20261215_informe';
+import { loadVisorDatosPage } from './pages/visor-datos.js?v=20261215_informe';
+import { loadEmprendimientosPage } from './pages/emprendimientos.js?v=20261215_informe';
+import { loadResumenPage } from './pages/resumen.js?v=20261215_informe';
+import { loadResultadosGeneralesPage } from './pages/resultados-generales.js?v=20261215_informe';
+import { loadFormacionContinuaPage } from './pages/formacion-continua.js?v=20261215_informe';
 const App = {
   currentPage: 'resumen',
   filters: { facultad: 'Todas', carrera: 'Todas', anio: 'Todos' },
@@ -94,8 +94,8 @@ const App = {
     if (loading) loading.classList.remove('hidden');
     try {
       const [encResponse, uniResponse] = await Promise.all([
-        fetch('data/respuestas_encuestas_2026.csv?v=20261105_secauth_v4'),
-        fetch('data/universo.xlsx?v=20261105_secauth_v4')
+        fetch('data/respuestas_encuestas_2026.csv?v=20261215_informe'),
+        fetch('data/universo.xlsx?v=20261215_informe')
       ]);
       if (!encResponse.ok || !uniResponse.ok) throw new Error('Archivos de datos no encontrados');
       const encBlob = await encResponse.blob();

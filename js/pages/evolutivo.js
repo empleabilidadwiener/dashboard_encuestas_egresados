@@ -409,13 +409,15 @@ export async function loadEvolutivoPage(container, data, dataActuales) {
       </div>
 
       <div class="exec-panel" style="margin-bottom: 24px;">
-        <div class="exec-panel-title">Tasa de ocupación (sobre la PEA) por programa académico, en puntos porcentuales</div>
+        <div class="exec-panel-title">Tasa de ocupación (sobre la PEA) por programa académico, en puntos porcentuales (variación calculada sin redondear las tasas)</div>
         <div class="table-container" style="overflow-x: auto; padding: 6px 12px 12px 12px;">
           <table class="data-table" style="min-width: 520px; width: 100%;">
             <thead><tr><th class="text-left">Programa académico</th><th class="text-center">2025</th><th class="text-center">2026</th><th class="text-center">Variación</th></tr></thead>
             <tbody>
               ${carreraRows.map(r => {
-                const antes = Math.round(r.mOld.tasaOcupacion), ahora = Math.round(r.mNew.tasaOcupacion), dif = ahora - antes;
+                const antes = Math.round(r.mOld.tasaOcupacion), ahora = Math.round(r.mNew.tasaOcupacion);
+                // Se restan las tasas sin redondear, igual que en el indicador general.
+                const dif = Math.round(r.mNew.tasaOcupacion - r.mOld.tasaOcupacion) || 0;
                 return `<tr><td>${r.carrera}</td><td class="text-center">${antes}%</td><td class="text-center font-bold">${ahora}%</td><td class="text-center font-bold" style="color: ${dif > 0 ? '#166534' : dif < 0 ? '#b45309' : '#64748b'};">${formatSign(dif)}${dif} pp</td></tr>`;
               }).join('')}
             </tbody>

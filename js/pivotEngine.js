@@ -287,8 +287,10 @@ const PivotEngine = {
       category: 'Crecimiento',
       type: 'categorical',
       getValue: (row) => {
-        const val = row['12. ¿Tu primer empleo estuvo relacionado con la carrera estudiada?']
-                 || row['5. ¿Tu primer empleo estuvo relacionado con la carrera estudiada?'] || '';
+        // Si una rama quedó en "No especifica" y la otra tiene respuesta, vale la respuesta.
+        const ramas = [row['12. ¿Tu primer empleo estuvo relacionado con la carrera estudiada?'],
+          row['5. ¿Tu primer empleo estuvo relacionado con la carrera estudiada?']].filter(Boolean);
+        const val = ramas.find(v => !/^no especifica/i.test(String(v).trim())) || ramas[0] || '';
         const str = String(val).trim().toLowerCase();
         if (/^no especifica/i.test(str)) return 'No especifica';
         if (str.startsWith('sí') || str.startsWith('si')) return 'Sí';

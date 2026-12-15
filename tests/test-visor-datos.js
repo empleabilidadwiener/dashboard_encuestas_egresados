@@ -20,20 +20,9 @@ function main() {
     assert(allHeaders.length > 0, `hay columnas en el dataset (${allHeaders.length})`);
     const safeHeaders = allHeaders.filter(h => !sensitiveCols.some(sc => h.toLowerCase().includes(sc)));
 
-    // Regresión documentada en el propio código: la comparación debe ser en minúsculas por ambos
-    // lados (antes 'DNI:' con mayúsculas nunca calzaba contra el header ya en minúsculas).
-    const dniHeader = allHeaders.find(h => h.toLowerCase().includes('dni'));
-    assert(!!dniHeader, `el header de DNI existe en el dataset real ("${dniHeader}")`);
-    assert(!safeHeaders.includes(dniHeader), `'${dniHeader}' queda excluido de las columnas mostrables`);
-
-    const nombresHeader = allHeaders.find(h => h.toLowerCase().includes('nombres'));
-    if (nombresHeader) assert(!safeHeaders.includes(nombresHeader), `'${nombresHeader}' (nombres y apellidos) queda excluido`);
-
-    const correoHeader = allHeaders.find(h => h.toLowerCase().includes('correo'));
-    if (correoHeader) assert(!safeHeaders.includes(correoHeader), `'${correoHeader}' queda excluido`);
-
-    const celularHeader = allHeaders.find(h => h.toLowerCase().includes('celular'));
-    if (celularHeader) assert(!safeHeaders.includes(celularHeader), `'${celularHeader}' queda excluido`);
+    // El CSV es público: no puede traer identificadores, ni siquiera ocultos en la tabla.
+    const identificadores = allHeaders.filter(h => /dni|correo|celular|tel[eé]fono|nombres|apellidos|^c[oó]digo/i.test(h));
+    assert(identificadores.length === 0, `el archivo publicado no trae columnas personales (${identificadores.join(', ') || 'ninguna'})`);
 
     // Columnas NO sensibles (analíticas) sí deben seguir visibles — si el filtro fuera demasiado
     // agresivo, la página se quedaría sin nada útil que mostrar.

@@ -226,6 +226,7 @@ export async function loadResumenPage(container, data, filters = {}) {
       <!-- Título principal y cohorte -->
       <h1 class="exec-header-title" data-editable-id="resumen-header-title" data-editable-label="Título Principal">Encuesta de Empleabilidad de Egresados 2026</h1>
       <div class="exec-header-subtitle" data-editable-id="resumen-header-subtitle" data-editable-label="Subtítulo / Cohorte">Cohorte 2019 – 2025 &nbsp;|&nbsp; Resultados finales consolidados 2026</div>
+      <a class="btn-descargar-informe" href="informe/Informe_Encuesta_Egresados_2026_UNW.pdf" download><i class="fas fa-file-pdf" aria-hidden="true"></i> Descargar informe (PDF)</a>
 
       <!-- Filtros integrados idénticos a la maqueta -->
       <div class="exec-filters-bar">
